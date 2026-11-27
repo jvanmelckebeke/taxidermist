@@ -32,6 +32,7 @@ MIN_VERSION = (0, 6, 0)
 
 ENV_VAR = "TAXIDERMIST_BIN"
 
+
 class TaxidermistError(Exception):
     """The binary could not check: a broken taxonomy, a bad path, a usage error."""
 
@@ -87,9 +88,9 @@ def find_binary() -> str:
     return path
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _check_version(path: str) -> None:
-    out = subprocess.run([path, "version"], capture_output=True, text=True).stdout.strip()
+    out = subprocess.run([path, "version"], check=False, capture_output=True, text=True).stdout.strip()
     if out == "taxidermist dev":
         return
     m = re.fullmatch(r"taxidermist v?(\d+)\.(\d+)\.(\d+)\S*", out)
@@ -126,7 +127,7 @@ def validate_content(
 
 def _run(args: list[str], taxonomy: str | os.PathLike[str], stdin: bytes | None) -> Result:
     cmd = [find_binary(), "check", "--json", "--taxonomy", os.fspath(taxonomy), *args]
-    proc = subprocess.run(cmd, input=stdin, capture_output=True)
+    proc = subprocess.run(cmd, check=False, input=stdin, capture_output=True)
     if proc.returncode not in (0, 1):
         raise TaxidermistError(proc.stderr.decode(errors="replace").strip() or f"exit {proc.returncode}")
     raw = json.loads(proc.stdout)

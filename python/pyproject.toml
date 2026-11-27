@@ -20,3 +20,9 @@ packages = ["src/taxidermist"]
 [tool.hatch.version]
 source = "vcs"
 raw-options = { root = ".." }
+
+[tool.ruff]
+line-length = 120
+
+[dependency-groups]
+dev = ["pytest==9.1.1"]

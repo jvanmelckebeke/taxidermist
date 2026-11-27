@@ -170,7 +170,7 @@ func (f *facets) print(w io.Writer, s *schema.Schema, dt string) {
 	if t == nil {
 		mark = "   [no schema]"
 	}
-	fmt.Fprintf(w, "\n%s  (%d %s)%s\n", dt, n, noun, mark)
+	_, _ = fmt.Fprintf(w, "\n%s  (%d %s)%s\n", dt, n, noun, mark)
 	var known map[string]bool
 	if t != nil {
 		known = t.Declared()
@@ -196,7 +196,7 @@ func (f *facets) print(w io.Writer, s *schema.Schema, dt string) {
 		if len(vals) > 6 {
 			more = fmt.Sprintf(" ...+%d", len(vals)-6)
 		}
-		fmt.Fprintf(w, "  %s %s: %d/%d  %s%s\n", flag, k, c.total(), n, strings.Join(top, ", "), more)
+		_, _ = fmt.Fprintf(w, "  %s %s: %d/%d  %s%s\n", flag, k, c.total(), n, strings.Join(top, ", "), more)
 	}
 }
 
@@ -214,11 +214,11 @@ func segmentFacets(w io.Writer, s *schema.Schema, files []string) {
 			used[sg.rule][sg.name] = true
 		}
 	}
-	fmt.Fprintf(w, "\nsegments\n")
+	_, _ = fmt.Fprintf(w, "\nsegments\n")
 	for _, rule := range s.Segments {
 		n := len(used[rule])
 		if rule.Pattern != nil {
-			fmt.Fprintf(w, "  %s  pattern %s: %d name(s) in use\n", rule.Path, rule.Pattern, n)
+			_, _ = fmt.Fprintf(w, "  %s  pattern %s: %d name(s) in use\n", rule.Path, rule.Pattern, n)
 			continue
 		}
 		var idle []string
@@ -231,6 +231,6 @@ func segmentFacets(w io.Writer, s *schema.Schema, files []string) {
 		if len(idle) > 0 {
 			line += fmt.Sprintf(", %d value(s) with no folder: %s", len(idle), strings.Join(idle, " · "))
 		}
-		fmt.Fprintln(w, line)
+		_, _ = fmt.Fprintln(w, line)
 	}
 }

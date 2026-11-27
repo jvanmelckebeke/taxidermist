@@ -36,7 +36,7 @@ Every command takes --taxonomy DIR. Run "taxidermist <command> -h" for its flags
 // or schema error.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
+		_, _ = fmt.Fprint(stderr, usage)
 		return 2
 	}
 	cmd, rest := args[0], args[1:]
@@ -50,13 +50,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case "hook":
 		return runHook(rest, stdout, stderr)
 	case "version", "--version":
-		fmt.Fprintln(stdout, "taxidermist", Version)
+		_, _ = fmt.Fprintln(stdout, "taxidermist", Version)
 		return 0
 	case "help", "-h", "--help":
-		fmt.Fprint(stdout, usage)
+		_, _ = fmt.Fprint(stdout, usage)
 		return 0
 	}
-	fmt.Fprintf(stderr, "taxidermist: unknown command %q\n\n%s", cmd, usage)
+	_, _ = fmt.Fprintf(stderr, "taxidermist: unknown command %q\n\n%s", cmd, usage)
 	return 2
 }
 
@@ -65,7 +65,7 @@ func newFlags(name, summary string, stderr io.Writer) (*flag.FlagSet, *string) {
 	fs.SetOutput(stderr)
 	tax := fs.String("taxonomy", "taxonomy", "the taxonomy directory")
 	fs.Usage = func() {
-		fmt.Fprintf(stderr, "%s\n\nFlags:\n", summary)
+		_, _ = fmt.Fprintf(stderr, "%s\n\nFlags:\n", summary)
 		fs.PrintDefaults()
 	}
 	return fs, tax
@@ -94,7 +94,7 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 func load(dir string, stderr io.Writer) (*schema.Schema, bool) {
 	s, err := schema.Load(dir)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return nil, false
 	}
 	return s, true
@@ -129,22 +129,22 @@ are deleted.`, stderr)
 func docsSync(s *schema.Schema, chk bool, stdout, stderr io.Writer) int {
 	stale, written, total, err := docs.Sync(s, chk)
 	if err != nil {
-		fmt.Fprintln(stderr, "taxidermist:", err)
+		_, _ = fmt.Fprintln(stderr, "taxidermist:", err)
 		return 2
 	}
 	out := schema.Display(filepath.Join(s.Dir, "format"))
 	if chk {
 		if len(stale) > 0 {
-			fmt.Fprintf(stderr, "%s is stale vs the schema:\n", out)
+			_, _ = fmt.Fprintf(stderr, "%s is stale vs the schema:\n", out)
 			for _, p := range stale {
-				fmt.Fprintf(stderr, "  %s\n", schema.Display(p))
+				_, _ = fmt.Fprintf(stderr, "  %s\n", schema.Display(p))
 			}
 			return 1
 		}
-		fmt.Fprintf(stdout, "%s: %d page(s) current.\n", out, total)
+		_, _ = fmt.Fprintf(stdout, "%s: %d page(s) current.\n", out, total)
 		return 0
 	}
-	fmt.Fprintf(stdout, "%s: %d page(s) written, %d total.\n", out, written, total)
+	_, _ = fmt.Fprintf(stdout, "%s: %d page(s) written, %d total.\n", out, written, total)
 	return 0
 }
 
@@ -164,12 +164,12 @@ func runLint(args []string, stdout, stderr io.Writer) int {
 	}
 	problems := lint.Run(s)
 	if len(problems) == 0 {
-		fmt.Fprintf(stdout, "taxidermist lint: %s passes every rule.\n", schema.Display(s.Dir))
+		_, _ = fmt.Fprintf(stdout, "taxidermist lint: %s passes every rule.\n", schema.Display(s.Dir))
 		return 0
 	}
-	fmt.Fprintf(stderr, "taxidermist lint: %d problem(s) in %s:\n", len(problems), schema.Display(s.Dir))
+	_, _ = fmt.Fprintf(stderr, "taxidermist lint: %d problem(s) in %s:\n", len(problems), schema.Display(s.Dir))
 	for _, p := range problems {
-		fmt.Fprintf(stderr, "  [%s] %s\n", p.Rule, p.Msg)
+		_, _ = fmt.Fprintf(stderr, "  [%s] %s\n", p.Rule, p.Msg)
 	}
 	return 1
 }

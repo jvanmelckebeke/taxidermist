@@ -131,7 +131,7 @@ func TestUngovernedDoctypeIsTalliedInReportMode(t *testing.T) {
 	dir := testutil.CopyExample(t)
 	scope := filepath.Join(dir, "taxonomy", "scope.yaml")
 	b, _ := os.ReadFile(scope)
-	os.WriteFile(scope, []byte(strings.Replace(string(b), "ungoverned: error", "ungoverned: report", 1)), 0o644)
+	_ = os.WriteFile(scope, []byte(strings.Replace(string(b), "ungoverned: error", "ungoverned: report", 1)), 0o644)
 	p := testutil.Write(t, dir, "notes/x.md", "---\ntype: recipe\n---\n")
 	s, err := schema.Load(filepath.Join(dir, "taxonomy"))
 	if err != nil {
@@ -167,7 +167,7 @@ func TestExcludesRejectsARepeatOfTheNamedField(t *testing.T) {
 	excl := func(dir string) {
 		p := filepath.Join(dir, "taxonomy", "traits.yaml")
 		b, _ := os.ReadFile(p)
-		os.WriteFile(p, []byte(strings.Replace(string(b), "      value: list\n      guidance: Free-text", "      value: list\n      excludes: topic\n      guidance: Free-text", 1)), 0o644)
+		_ = os.WriteFile(p, []byte(strings.Replace(string(b), "      value: list\n      guidance: Free-text", "      value: list\n      excludes: topic\n      guidance: Free-text", 1)), 0o644)
 	}
 	expect(t, faults(t, "notes/x.md", note("tags: [infra, hiring]\n"), excl), "value tags")
 	expect(t, faults(t, "notes/x.md", note("tags: [infra, garden]\n"), excl))
@@ -182,7 +182,7 @@ func TestNoUnionFallback(t *testing.T) {
 	expect(t, faults(t, "notes/x.md", body, func(dir string) {
 		p := filepath.Join(dir, "taxonomy", "types", "note.yaml")
 		b, _ := os.ReadFile(p)
-		os.WriteFile(p, []byte(strings.Replace(string(b), "- source\nrequired_when", "- source\n- role\nrequired_when", 1)), 0o644)
+		_ = os.WriteFile(p, []byte(strings.Replace(string(b), "- source\nrequired_when", "- source\n- role\nrequired_when", 1)), 0o644)
 	}), "value role")
 }
 
@@ -234,7 +234,7 @@ func withReviewers(dir string) {
             definitions:
               agreed: Signed off.
 `, 1))
-	os.WriteFile(p, b, 0o644)
+	_ = os.WriteFile(p, b, 0o644)
 }
 
 func TestNestedKeysGetTheTopLevelChecks(t *testing.T) {
@@ -269,7 +269,7 @@ func TestFilesOutsideTheRootsAreDropped(t *testing.T) {
 
 func TestAMissingRootIsASchemaError(t *testing.T) {
 	dir := testutil.CopyExample(t)
-	os.RemoveAll(filepath.Join(dir, "meetings"))
+	_ = os.RemoveAll(filepath.Join(dir, "meetings"))
 	s, err := schema.Load(filepath.Join(dir, "taxonomy"))
 	if err != nil {
 		t.Fatal(err)
@@ -304,7 +304,7 @@ func TestTheTaxonomyDirectoryIsNeverWalked(t *testing.T) {
 	dir := testutil.CopyExample(t)
 	scope := filepath.Join(dir, "taxonomy", "scope.yaml")
 	b, _ := os.ReadFile(scope)
-	os.WriteFile(scope, []byte(strings.Replace(string(b), "- config\n", "- config\n- taxonomy\n", 1)), 0o644)
+	_ = os.WriteFile(scope, []byte(strings.Replace(string(b), "- config\n", "- config\n- taxonomy\n", 1)), 0o644)
 	s, err := schema.Load(filepath.Join(dir, "taxonomy"))
 	if err != nil {
 		t.Fatal(err)
