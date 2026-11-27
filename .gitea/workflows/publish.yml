@@ -3,30 +3,28 @@ name: publish
 # On main: tags the next version from the merged PR's semver label and publishes the Python package to
 # claude-tools' PyPI registry (lab/ci's pypi action), then builds the linux/amd64 binary with that version
 # and publishes it as generic package claude-tools/taxidermist, version <sha>, through lab/ci's package
-# action. housekeeping's desktop-services role installs the newest version on the desktop. The pushed
-# tag reaches GitHub through the push mirror, where release.yml turns it into the GitHub release.
+# action. The pushed tag reaches GitHub through the push mirror, where release.yml builds the release.
 # On a pull request it builds the same files and uploads nothing.
 on:
   push:
     branches: [main]
   pull_request:
 
-env:
-  GOPROXY: https://gitea.wstation.jarivm.be/api/packages/bus/go,https://gitea.wstation.jarivm.be/api/packages/claude-tools/go,https://gitea.wstation.jarivm.be/api/packages/lab/go,https://proxy.golang.org,direct
-  GONOSUMDB: gitea.wstation.jarivm.be
-
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # One release at a time, so two merges in a row tag in order.
+    # Merges release one at a time, so two in a row tag in order. A pull request run has a group of
+    # its own and never queues behind a release.
     concurrency:
-      group: publish-${{ github.repository }}
+      group: publish-${{ github.event_name == 'push' && github.ref || github.run_id }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Puts Go on PATH under lab/ci's toolcache lock, which setup-go alone doesn't take.
+      - uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
       - id: pypi
         if: github.event_name == 'push'
         uses: https://gitea.wstation.jarivm.be/lab/ci/pypi@v1
@@ -36,9 +34,6 @@ jobs:
         env:
           GITEA_TOKEN: ${{ github.token }}
           LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
       - name: build
         run: scripts/build-dist.sh "${{ steps.pypi.outputs.version }}"
       - uses: https://gitea.wstation.jarivm.be/lab/ci/package@main
