@@ -34,17 +34,17 @@ which need not exist. PATH must sit under a governed root.`, stderr)
 		return flagExit(err)
 	}
 	if *asJSON && *asTOON {
-		fmt.Fprintln(stderr, "taxidermist: --json and --toon are exclusive")
+		_, _ = fmt.Fprintln(stderr, "taxidermist: --json and --toon are exclusive")
 		return 2
 	}
 	if *stdinName != "" && (len(files) > 0 || *facets) {
-		fmt.Fprintln(stderr, "taxidermist: --stdin-filename takes no FILE arguments and no --facets")
+		_, _ = fmt.Fprintln(stderr, "taxidermist: --stdin-filename takes no FILE arguments and no --facets")
 		return 2
 	}
 	var content []byte
 	if *stdinName != "" {
 		if content, err = io.ReadAll(stdin); err != nil {
-			fmt.Fprintln(stderr, "taxidermist: reading stdin:", err)
+			_, _ = fmt.Fprintln(stderr, "taxidermist: reading stdin:", err)
 			return 2
 		}
 	}
@@ -60,14 +60,14 @@ which need not exist. PATH must sit under a governed root.`, stderr)
 	if *stdinName != "" {
 		abs, err := check.Governed(s, *stdinName)
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			_, _ = fmt.Fprintln(stderr, err)
 			return 2
 		}
 		r = check.New(s).Content(abs, content)
 	} else {
 		paths, err := check.Files(s, files)
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			_, _ = fmt.Fprintln(stderr, err)
 			return 2
 		}
 		if *facets {
@@ -106,7 +106,7 @@ func report(stdout, stderr io.Writer, s *schema.Schema, r *check.Result, want ma
 func checkJSON(stdout, stderr io.Writer, dir string, files []string, stdinName string, content []byte, want map[string]bool) int {
 	t, err := taxidermist.Load(dir)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
 	var r *taxidermist.Result
@@ -116,7 +116,7 @@ func checkJSON(stdout, stderr io.Writer, dir string, files []string, stdinName s
 		r, err = t.Validate(files...)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
 	if len(want) > 0 {

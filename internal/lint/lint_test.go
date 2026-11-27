@@ -45,7 +45,7 @@ func replaceIn(t *testing.T, path, old, new string) {
 	if !strings.Contains(string(b), old) {
 		t.Fatalf("%s does not contain %q", path, old)
 	}
-	os.WriteFile(path, []byte(strings.Replace(string(b), old, new, 1)), 0o644)
+	_ = os.WriteFile(path, []byte(strings.Replace(string(b), old, new, 1)), 0o644)
 }
 
 func TestTheExamplePasses(t *testing.T) {

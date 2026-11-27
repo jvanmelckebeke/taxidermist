@@ -72,7 +72,7 @@ func TestAListFieldAgreesWhenItHoldsTheFolder(t *testing.T) {
 		dir := testutil.CopyExample(t)
 		scope := filepath.Join(dir, "taxonomy", "scope.yaml")
 		b, _ := os.ReadFile(scope)
-		os.WriteFile(scope, []byte(strings.Replace(string(b), "field: topic", "field: tags", 1)), 0o644)
+		_ = os.WriteFile(scope, []byte(strings.Replace(string(b), "field: topic", "field: tags", 1)), 0o644)
 		p := testutil.Write(t, dir, "projects/infra/x.md", body)
 		s, err := schema.Load(filepath.Join(dir, "taxonomy"))
 		if err != nil {

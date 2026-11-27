@@ -451,6 +451,17 @@ it fails a `date` field. `yes` and `off` are strings, not booleans: write `true`
 In a field spec or a type file, an unknown key is a schema error, so a typo like
 `defintions:` stops the load instead of leaving a field that checks nothing.
 
+## Development
+
+The repo lives at gitea.wstation.jarivm.be/claude-tools/taxidermist, and
+github.com/jvanmelckebeke/taxidermist is a push mirror of it. A pull request
+there carries exactly one of `semver:patch`, `semver:minor`, `semver:major` or
+`semver:none`. A merge tags the next `v*` version (`semver:none` tags nothing),
+publishes the Python package to claude-tools' Gitea PyPI registry and the
+linux/amd64 binary as the generic package `claude-tools/taxidermist`, whose
+version is the commit sha. The mirror carries the tag to GitHub, where
+`release.yml` builds the release.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).

@@ -49,7 +49,7 @@ func TestAListWithAVocabularyRendersAsAList(t *testing.T) {
 	tax := filepath.Join(dir, "taxonomy")
 	p := filepath.Join(tax, "traits.yaml")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "      value: list\n      guidance: Free-text",
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "      value: list\n      guidance: Free-text",
 		"      value: list\n      vocabulary: topic\n      guidance: Free-text", 1)), 0o644)
 	s, err := schema.Load(tax)
 	if err != nil {
@@ -69,7 +69,7 @@ func TestExcludesRendersOnTheFieldsEntry(t *testing.T) {
 	tax := filepath.Join(dir, "taxonomy")
 	p := filepath.Join(tax, "traits.yaml")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "      value: list\n      guidance: Free-text",
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "      value: list\n      guidance: Free-text",
 		"      value: list\n      excludes: topic\n      guidance: Free-text", 1)), 0o644)
 	s, err := schema.Load(tax)
 	if err != nil {
@@ -89,7 +89,7 @@ func TestADirectoryReferenceRendersAsDirectories(t *testing.T) {
 	tax := filepath.Join(dir, "taxonomy")
 	p := filepath.Join(tax, "singletons.yaml")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "reference: people\n", "reference: people/*\n", 1)), 0o644)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "reference: people\n", "reference: people/*\n", 1)), 0o644)
 	s, err := schema.Load(tax)
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +121,7 @@ func TestADirectoryRendersWhereThePageLives(t *testing.T) {
 		b, _ := os.ReadFile(p)
 		body := strings.Replace(string(b), "optional:\n- tags\n", "optional:\n- tags\n- status\n", 1)
 		body = strings.Replace(body, "fields: {}", "directory: "+c.directory+"\nfields:\n  status: {value: str}", 1)
-		os.WriteFile(p, []byte(body), 0o644)
+		_ = os.WriteFile(p, []byte(body), 0o644)
 		s, err := schema.Load(tax)
 		if err != nil {
 			t.Fatal(err)
@@ -152,7 +152,7 @@ func TestThePagesNameTheRepoInvocation(t *testing.T) {
 		if c.invocation != "" {
 			p := filepath.Join(tax, "scope.yaml")
 			b, _ := os.ReadFile(p)
-			os.WriteFile(p, append(b, []byte("invocation: "+c.invocation+"\n")...), 0o644)
+			_ = os.WriteFile(p, append(b, []byte("invocation: "+c.invocation+"\n")...), 0o644)
 		}
 		s, err := schema.Load(tax)
 		if err != nil {
@@ -179,7 +179,7 @@ func TestTheSchemaLinkNamesTheDirectory(t *testing.T) {
 		tax := filepath.Join(dir, "taxonomy")
 		want := "[taxonomy/](../README.md)"
 		if !readme {
-			os.Remove(filepath.Join(tax, "README.md"))
+			_ = os.Remove(filepath.Join(tax, "README.md"))
 			want = "[taxonomy/](..)"
 		}
 		s, err := schema.Load(tax)
@@ -284,7 +284,7 @@ func TestAPathRendersWhereThePageLivesAndItsName(t *testing.T) {
 		b, _ := os.ReadFile(p)
 		body := strings.Replace(string(b), "- topic\n", "- topic\n- status\n", 1)
 		body = strings.Replace(body, "fields: {}", "path: "+c.path+"\nfields:\n  status: {value: str}", 1)
-		os.WriteFile(p, []byte(body), 0o644)
+		_ = os.WriteFile(p, []byte(body), 0o644)
 		s, err := schema.Load(tax)
 		if err != nil {
 			t.Fatal(err)
@@ -304,7 +304,7 @@ func TestAReferenceTypeRendersOnTheFormatPage(t *testing.T) {
 	tax := filepath.Join(dir, "taxonomy")
 	p := filepath.Join(tax, "singletons.yaml")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "reference: people\n", "reference: people\n    reference_type: person\n", 1)), 0o644)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "reference: people\n", "reference: people\n    reference_type: person\n", 1)), 0o644)
 	s, err := schema.Load(tax)
 	if err != nil {
 		t.Fatal(err)
@@ -325,7 +325,7 @@ func TestMembersRenderOnTheFormatPage(t *testing.T) {
 	tax := filepath.Join(dir, "taxonomy")
 	p := filepath.Join(tax, "singletons.yaml")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "reference: people\n", "reference: people\n    members: skills\n", 1)), 0o644)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "reference: people\n", "reference: people\n    members: skills\n", 1)), 0o644)
 	s, err := schema.Load(tax)
 	if err != nil {
 		t.Fatal(err)
@@ -350,7 +350,7 @@ func TestNestedDefinitionsRenderEveryLayer(t *testing.T) {
 		t.Fatal("note.yaml has no fields:")
 	}
 	b = []byte(strings.Replace(string(b), "optional:\n- tags\n", "optional:\n- tags\n- kind\n", 1))
-	os.WriteFile(p, append(b, []byte(`  kind:
+	_ = os.WriteFile(p, append(b, []byte(`  kind:
     value: str
     leaf_only: true
     definitions:

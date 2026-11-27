@@ -15,9 +15,9 @@ import (
 
 func printUngoverned(w io.Writer, r *check.Result) {
 	for _, dt := range byCount(r.Ungoverned) {
-		fmt.Fprintf(w, "\n%s  (%d files)\n", dt, len(r.Ungoverned[dt]))
+		_, _ = fmt.Fprintf(w, "\n%s  (%d files)\n", dt, len(r.Ungoverned[dt]))
 		for _, p := range r.Ungoverned[dt] {
-			fmt.Fprintf(w, "  %s\n", schema.Display(p))
+			_, _ = fmt.Fprintf(w, "  %s\n", schema.Display(p))
 		}
 	}
 }
@@ -50,12 +50,12 @@ func writeText(stdout, stderr io.Writer, s *schema.Schema, r *check.Result, verb
 			n += len(r.Ungoverned[dt])
 			tally = append(tally, fmt.Sprintf("%s %d", dt, len(r.Ungoverned[dt])))
 		}
-		fmt.Fprintf(stdout, "taxidermist: %d file(s) carry a doctype with no schema (%s).\n"+
+		_, _ = fmt.Fprintf(stdout, "taxidermist: %d file(s) carry a doctype with no schema (%s).\n"+
 			"  -> --ungoverned lists them; a doctype joins the schema by getting a types/ file.\n\n",
 			n, strings.Join(tally, ", "))
 	}
 	if len(r.Faults) == 0 {
-		fmt.Fprintf(stdout, "taxidermist: %d governed file(s) checked, every one matches the schema.\n", r.Governed())
+		_, _ = fmt.Fprintf(stdout, "taxidermist: %d governed file(s) checked, every one matches the schema.\n", r.Governed())
 		return
 	}
 	counts := map[string]int{}
@@ -71,7 +71,7 @@ func writeText(stdout, stderr io.Writer, s *schema.Schema, r *check.Result, verb
 	for _, k := range order {
 		tally = append(tally, fmt.Sprintf("%s %d", k, counts[k]))
 	}
-	fmt.Fprintf(stderr, "taxidermist: %d schema fault(s) in %d governed file(s) (%s):\n",
+	_, _ = fmt.Fprintf(stderr, "taxidermist: %d schema fault(s) in %d governed file(s) (%s):\n",
 		len(r.Faults), r.Governed(), strings.Join(tally, ", "))
 	inFolder := map[string]int{}
 	if !verbose {
@@ -88,19 +88,19 @@ func writeText(stdout, stderr io.Writer, s *schema.Schema, r *check.Result, verb
 				continue
 			}
 			inFolder[f.Dir+"\x00"+f.Field] = 0
-			fmt.Fprintf(stderr, "  %s/  (%d file(s))\n", schema.Display(f.Dir), n)
+			_, _ = fmt.Fprintf(stderr, "  %s/  (%d file(s))\n", schema.Display(f.Dir), n)
 			last = ""
 		} else if f.Path != last {
-			fmt.Fprintf(stderr, "  %s\n", schema.Display(f.Path))
+			_, _ = fmt.Fprintf(stderr, "  %s\n", schema.Display(f.Path))
 			last = f.Path
 		}
 		val := ""
 		if f.Value != nil {
 			val = ": " + strconv.Quote(shown(f.Value))
 		}
-		fmt.Fprintf(stderr, "    [%s] %s%s\n      %s\n", f.Kind, f.Field, val, f.Why)
+		_, _ = fmt.Fprintf(stderr, "    [%s] %s%s\n      %s\n", f.Kind, f.Field, val, f.Why)
 	}
-	fmt.Fprintf(stderr, "\n%s/ is the schema. Either fix the file, or, if the concept genuinely fits\n"+
+	_, _ = fmt.Fprintf(stderr, "\n%s/ is the schema. Either fix the file, or, if the concept genuinely fits\n"+
 		"nothing there, add it WITH its one-line definition in the same change. The definition\n"+
 		"is the declaration: a value with no definition does not exist.\n", schema.Display(s.Dir))
 }
@@ -112,16 +112,16 @@ func writeWarnings(w io.Writer, s *schema.Schema, r *check.Result, verbose bool)
 	if len(r.Warnings) == 0 {
 		return
 	}
-	fmt.Fprintf(w, "\ntaxidermist: %d warning(s): the file's field differs from the folder it sits in. "+
+	_, _ = fmt.Fprintf(w, "\ntaxidermist: %d warning(s): the file's field differs from the folder it sits in. "+
 		"Warnings never fail a check or block a commit.\n", len(r.Warnings))
 	if verbose {
 		last := ""
 		for _, f := range r.Warnings {
 			if f.Path != last {
-				fmt.Fprintf(w, "  %s\n", schema.Display(f.Path))
+				_, _ = fmt.Fprintf(w, "  %s\n", schema.Display(f.Path))
 				last = f.Path
 			}
-			fmt.Fprintf(w, "    [%s] %s: %s\n      %s\n", f.Kind, f.Field, strconv.Quote(shown(f.Value)), f.Why)
+			_, _ = fmt.Fprintf(w, "    [%s] %s: %s\n      %s\n", f.Kind, f.Field, strconv.Quote(shown(f.Value)), f.Why)
 		}
 		return
 	}
@@ -163,16 +163,16 @@ func writeWarnings(w io.Writer, s *schema.Schema, r *check.Result, verbose bool)
 			}
 			parts = append(parts, fmt.Sprintf("%s %d", v, fo.vals[v]))
 		}
-		fmt.Fprintf(w, "  %-*s  %3d file(s) say %s: %s\n", width, fo.dir, fo.n, fo.field, strings.Join(parts, ", "))
+		_, _ = fmt.Fprintf(w, "  %-*s  %3d file(s) say %s: %s\n", width, fo.dir, fo.n, fo.field, strings.Join(parts, ", "))
 	}
-	fmt.Fprintln(w, "  -> "+s.Command("check")+" --verbose lists each file")
+	_, _ = fmt.Fprintln(w, "  -> "+s.Command("check")+" --verbose lists each file")
 }
 
 func writeTOON(w io.Writer, r *check.Result) {
 	table := func(name string, fs []check.Fault) {
-		fmt.Fprintf(w, "%s[%d]{file,kind,field,value,why}:\n", name, len(fs))
+		_, _ = fmt.Fprintf(w, "%s[%d]{file,kind,field,value,why}:\n", name, len(fs))
 		for _, f := range fs {
-			fmt.Fprintf(w, "  %s,%s,%s,%s,%s\n", toon(schema.Display(f.Path)), toon(f.Kind), toon(f.Field),
+			_, _ = fmt.Fprintf(w, "  %s,%s,%s,%s,%s\n", toon(schema.Display(f.Path)), toon(f.Kind), toon(f.Field),
 				toon(value.Truncate(shown(f.Value), 60)), toon(f.Why))
 		}
 	}
@@ -197,7 +197,7 @@ func toon(s string) string {
 
 func looksNumeric(s string) bool {
 	for i, c := range s {
-		if (c < '0' || c > '9') && c != '.' && !(i == 0 && (c == '-' || c == '+')) {
+		if (c < '0' || c > '9') && c != '.' && (i != 0 || (c != '-' && c != '+')) {
 			return false
 		}
 	}

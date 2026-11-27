@@ -81,7 +81,7 @@ func TestHook(t *testing.T) {
 	// A vocabulary's data file renders into format/, so changing it can leave a page stale.
 	data := "config/teams.yaml"
 	b, _ := os.ReadFile(data)
-	os.WriteFile(data, []byte(strings.Replace(string(b), "Runs interviews", "Holds interviews", 1)), 0o644)
+	_ = os.WriteFile(data, []byte(strings.Replace(string(b), "Runs interviews", "Holds interviews", 1)), 0o644)
 	gitIn(t, dir, "add", data)
 	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, "format/ is stale") {
 		t.Fatalf("stale vocabulary page: exit %d\n%s", code, errs)
@@ -97,7 +97,7 @@ func TestHook(t *testing.T) {
 
 	p := "taxonomy/types/person.yaml"
 	b, _ = os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "How you know them.", "How you met.", 1)), 0o644)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "How you know them.", "How you met.", 1)), 0o644)
 	gitIn(t, dir, "add", p)
 	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, "format/ is stale") {
 		t.Fatalf("stale pages: exit %d\n%s", code, errs)
@@ -220,7 +220,7 @@ func TestHintsNameTheRepoInvocation(t *testing.T) {
 	t.Chdir(dir)
 	scope := "taxonomy/scope.yaml"
 	b, _ := os.ReadFile(scope)
-	os.WriteFile(scope, []byte(string(b)+"invocation: bin/tax {command}\n"), 0o644)
+	_ = os.WriteFile(scope, []byte(string(b)+"invocation: bin/tax {command}\n"), 0o644)
 	run(t, "docs")
 	testutil.Write(t, dir, "projects/infra/w.md", "---\ntype: Project Plan\ntitle: w\ntopic: hiring\n---\n")
 	if _, _, errs := run(t, "check"); !strings.Contains(errs, "  -> bin/tax check --verbose lists each file") {
@@ -231,7 +231,7 @@ func TestHintsNameTheRepoInvocation(t *testing.T) {
 	gitIn(t, dir, "commit", "-qm", "init")
 	p := "taxonomy/types/person.yaml"
 	b, _ = os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "How you know them.", "How you met.", 1)), 0o644)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "How you know them.", "How you met.", 1)), 0o644)
 	gitIn(t, dir, "add", p)
 	if _, _, errs := run(t, "hook"); !strings.Contains(errs, "  -> bin/tax docs --taxonomy taxonomy   then re-stage") {
 		t.Errorf("hook hint:\n%s", errs)

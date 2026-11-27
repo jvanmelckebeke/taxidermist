@@ -64,13 +64,13 @@ Audit the backlog with "taxidermist check".`, stderr)
 func stagedFiles(tax string, stderr io.Writer) (staged []string, taxChanged, ok bool) {
 	top, err := git("rev-parse", "--show-toplevel")
 	if err != nil {
-		fmt.Fprintln(stderr, "taxidermist hook: not inside a git work tree:", err)
+		_, _ = fmt.Fprintln(stderr, "taxidermist hook: not inside a git work tree:", err)
 		return nil, false, false
 	}
 	top = strings.TrimSpace(top)
 	out, err := git("diff", "--cached", "--name-only", "--diff-filter=ACMRD", "-z")
 	if err != nil {
-		fmt.Fprintln(stderr, "taxidermist hook:", err)
+		_, _ = fmt.Fprintln(stderr, "taxidermist hook:", err)
 		return nil, false, false
 	}
 	taxAbs, _ := filepath.Abs(tax)
@@ -99,7 +99,7 @@ func pagesGate(s *schema.Schema, tax string, stderr io.Writer) int {
 	if !strings.Contains(docs, "--taxonomy") {
 		docs += " --taxonomy " + tax
 	}
-	fmt.Fprintf(stderr, "\ncommit blocked: %s/format/ is stale vs the schema.\n"+
+	_, _ = fmt.Fprintf(stderr, "\ncommit blocked: %s/format/ is stale vs the schema.\n"+
 		"  -> %s   then re-stage, or   git commit --no-verify\n\n",
 		schema.Display(s.Dir), docs)
 	return 1
@@ -110,7 +110,7 @@ func pagesGate(s *schema.Schema, tax string, stderr io.Writer) int {
 func filesGate(s *schema.Schema, staged []string, stderr io.Writer) int {
 	paths, err := check.Files(s, staged)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 2
 	}
 	r := check.New(s).Run(paths)
@@ -119,7 +119,7 @@ func filesGate(s *schema.Schema, staged []string, stderr io.Writer) int {
 		return 0
 	}
 	writeText(io.Discard, stderr, s, r, false)
-	fmt.Fprintf(stderr, "\ncommit blocked: staged files do not match the schema in %s/.\n"+
+	_, _ = fmt.Fprintf(stderr, "\ncommit blocked: staged files do not match the schema in %s/.\n"+
 		"  -> [value] reuse a listed value, or add the new one with its one-line definition in this commit\n"+
 		"  -> [missing/unknown] the doctype's field set is required/optional in its types/ file\n"+
 		"  -> [type/shape] the field's declared type is its `value:`\n"+

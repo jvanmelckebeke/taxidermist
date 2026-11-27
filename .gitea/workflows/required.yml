@@ -1,0 +1,29 @@
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The go action puts Go on PATH, which the Python tests need to build the binary they test.
+      - uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
+      - uses: https://gitea.wstation.jarivm.be/lab/ci/python@main
+        with:
+          working-directory: python
+
+  gitattributes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://gitea.wstation.jarivm.be/lab/ci/gitattributes@main
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://gitea.wstation.jarivm.be/lab/ci/shellcheck@main

@@ -87,7 +87,7 @@ func TestOwnFieldsWinOverSingletonsOverTraits(t *testing.T) {
 	tax := filepath.Join(dir, "taxonomy")
 	p := filepath.Join(tax, "types", "note.yaml")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(string(b)+"  topic:\n    value: str\n    definitions:\n      only: The note's own list.\n    guidance: g\n"), 0o644)
+	_ = os.WriteFile(p, []byte(string(b)+"  topic:\n    value: str\n    definitions:\n      only: The note's own list.\n    guidance: g\n"), 0o644)
 	s, err := schema.Load(tax)
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestFieldDefinitionsTakeTheSameForms(t *testing.T) {
 	tax := filepath.Join(dir, "taxonomy")
 	p := filepath.Join(tax, "types", "note.yaml")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "draft: Still being written.",
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "draft: Still being written.",
 		"draft: {means: Still being written., not: Abandoned; delete those.}", 1)), 0o644)
 	s, err := schema.Load(tax)
 	if err != nil {

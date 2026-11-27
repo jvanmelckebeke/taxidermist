@@ -1,0 +1,46 @@
+name: publish
+
+# On main: tags the next version from the merged PR's semver label and publishes the Python package to
+# claude-tools' PyPI registry (lab/ci's pypi action), then builds the linux/amd64 binary with that version
+# and publishes it as generic package claude-tools/taxidermist, version <sha>, through lab/ci's package
+# action. housekeeping's desktop-services role installs the newest version on the desktop. The pushed
+# tag reaches GitHub through the push mirror, where release.yml turns it into the GitHub release.
+# On a pull request it builds the same files and uploads nothing.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  GOPROXY: https://gitea.wstation.jarivm.be/api/packages/bus/go,https://gitea.wstation.jarivm.be/api/packages/claude-tools/go,https://gitea.wstation.jarivm.be/api/packages/lab/go,https://proxy.golang.org,direct
+  GONOSUMDB: gitea.wstation.jarivm.be
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # One release at a time, so two merges in a row tag in order.
+    concurrency:
+      group: publish-${{ github.repository }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pypi
+        if: github.event_name == 'push'
+        uses: https://gitea.wstation.jarivm.be/lab/ci/pypi@v1
+        with:
+          mode: publish
+          working-directory: python
+        env:
+          GITEA_TOKEN: ${{ github.token }}
+          LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: build
+        run: scripts/build-dist.sh "${{ steps.pypi.outputs.version }}"
+      - uses: https://gitea.wstation.jarivm.be/lab/ci/package@main
+        env:
+          LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}

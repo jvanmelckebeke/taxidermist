@@ -64,12 +64,12 @@ func TestAPatternChecksEveryScalar(t *testing.T) {
 	expect(t, faults(t, "notes/x.md", note(""), func(dir string) {
 		p := filepath.Join(dir, "taxonomy", "singletons.yaml")
 		b, _ := os.ReadFile(p)
-		os.WriteFile(p, []byte(strings.Replace(string(b), "    vocabulary: topic\n", "    vocabulary: topic\n    pattern: '^h'\n", 1)), 0o644)
+		_ = os.WriteFile(p, []byte(strings.Replace(string(b), "    vocabulary: topic\n", "    vocabulary: topic\n    pattern: '^h'\n", 1)), 0o644)
 	}))
 	expect(t, faults(t, "notes/x.md", strings.Replace(goodNote, "topic: hiring", "topic: infra", 1), func(dir string) {
 		p := filepath.Join(dir, "taxonomy", "singletons.yaml")
 		b, _ := os.ReadFile(p)
-		os.WriteFile(p, []byte(strings.Replace(string(b), "    vocabulary: topic\n", "    vocabulary: topic\n    pattern: '^h'\n", 1)), 0o644)
+		_ = os.WriteFile(p, []byte(strings.Replace(string(b), "    vocabulary: topic\n", "    vocabulary: topic\n    pattern: '^h'\n", 1)), 0o644)
 	}), "value topic")
 }
 
@@ -105,26 +105,26 @@ func TestTwoDoctypesMatchingOneFileIsAFault(t *testing.T) {
 func TestYAMLIsLeftAloneUntilADoctypeHasFiles(t *testing.T) {
 	expect(t, faults(t, "config/stray.yaml", "a: 1\n", func(dir string) {
 		for _, f := range []string{"site", "team", "rota-week"} {
-			os.Remove(filepath.Join(dir, "taxonomy", "types", f+".yaml"))
+			_ = os.Remove(filepath.Join(dir, "taxonomy", "types", f+".yaml"))
 		}
-		os.Remove(filepath.Join(dir, "taxonomy", "vocabularies", "team.yaml"))
+		_ = os.Remove(filepath.Join(dir, "taxonomy", "vocabularies", "team.yaml"))
 	}))
 }
 
 // noTeamVocabulary drops the vocabulary read from config/teams.yaml, so a test can
 // break that file's shape without breaking the schema load.
 func noTeamVocabulary(dir string) {
-	os.Remove(filepath.Join(dir, "taxonomy", "vocabularies", "team.yaml"))
+	_ = os.Remove(filepath.Join(dir, "taxonomy", "vocabularies", "team.yaml"))
 	p := filepath.Join(dir, "taxonomy", "types", "site.yaml")
 	b, _ := os.ReadFile(p)
-	os.WriteFile(p, []byte(strings.Replace(string(b), "    vocabulary: team\n", "", 1)), 0o644)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "    vocabulary: team\n", "", 1)), 0o644)
 }
 
 func TestTheTaxonomysOwnYAMLIsNotChecked(t *testing.T) {
 	dir := testutil.CopyExample(t)
 	scope := filepath.Join(dir, "taxonomy", "scope.yaml")
 	b, _ := os.ReadFile(scope)
-	os.WriteFile(scope, []byte(strings.Replace(string(b), "- config\n", "- config\n- taxonomy\n", 1)), 0o644)
+	_ = os.WriteFile(scope, []byte(strings.Replace(string(b), "- config\n", "- config\n- taxonomy\n", 1)), 0o644)
 	s, err := schema.Load(filepath.Join(dir, "taxonomy"))
 	if err != nil {
 		t.Fatal(err)
@@ -139,7 +139,7 @@ func TestUngovernedYAMLIsTalliedInReportMode(t *testing.T) {
 	dir := testutil.CopyExample(t)
 	scope := filepath.Join(dir, "taxonomy", "scope.yaml")
 	b, _ := os.ReadFile(scope)
-	os.WriteFile(scope, []byte(strings.Replace(string(b), "ungoverned: error", "ungoverned: report", 1)), 0o644)
+	_ = os.WriteFile(scope, []byte(strings.Replace(string(b), "ungoverned: error", "ungoverned: report", 1)), 0o644)
 	p := testutil.Write(t, dir, "config/stray.yaml", "a: 1\n")
 	s, err := schema.Load(filepath.Join(dir, "taxonomy"))
 	if err != nil {

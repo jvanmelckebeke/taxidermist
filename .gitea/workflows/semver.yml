@@ -1,0 +1,27 @@
+name: semver
+
+# Every PR carries exactly one of semver:patch, semver:minor, semver:major or semver:none. publish.yml
+# reads it after the merge to pick the next v* tag. Branch protection on main requires this job
+# (protect in housekeeping's repos.yaml).
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+jobs:
+  label:
+    if: github.event.pull_request.state == 'open'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: https://gitea.wstation.jarivm.be/lab/ci/pypi@v1
+        with:
+          mode: label
+          working-directory: python
+        env:
+          GITEA_TOKEN: ${{ github.token }}
