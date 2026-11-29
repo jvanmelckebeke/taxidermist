@@ -51,7 +51,8 @@ func docsHandWritten(s *schema.Schema, add adder) {
 	}
 }
 
-// filesOneType: no YAML file under a governed root matches two doctypes' files:.
+// filesOneType: no YAML file under a governed root is matched by two equally specific
+// doctypes' files:.
 func filesOneType(s *schema.Schema, add adder) {
 	if s.HasYAML() {
 		files, err := check.Files(s, nil)

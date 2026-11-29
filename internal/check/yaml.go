@@ -35,7 +35,7 @@ func (c *Checker) yamlFile(path string, raw []byte, r *Result, add adder) {
 		for _, t := range types {
 			names = append(names, "types/"+t.Slug+".yaml")
 		}
-		add("value", "<file>", nil, "matched by the `files:` of "+joinAnd(names)+"; a file has one doctype")
+		add("value", "<file>", nil, "matched by the `files:` of "+joinAnd(names)+"; they are equally specific, and a file has one doctype")
 		return
 	}
 	t := types[0]
