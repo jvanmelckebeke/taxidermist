@@ -3,7 +3,8 @@ name: publish
 # On main: tags the next version from the merged PR's semver label and publishes the Python package to
 # claude-tools' PyPI registry (lab/ci's pypi action), then builds the linux/amd64 binary with that version
 # and publishes it as generic package claude-tools/taxidermist, version <sha>, through lab/ci's package
-# action. The pushed tag reaches GitHub through the push mirror, where release.yml builds the release.
+# action. A release (not semver:none) is published a second time under its tag, such as v0.17.1, which is
+# the version lab/ci's taxidermist action installs. The pushed tag reaches GitHub through the push mirror, where release.yml builds the release.
 # On a pull request it builds the same files and uploads nothing.
 on:
   push:
@@ -37,5 +38,11 @@ jobs:
       - name: build
         run: scripts/build-dist.sh "${{ steps.pypi.outputs.version }}"
       - uses: https://gitea.wstation.jarivm.be/lab/ci/package@main
+        env:
+          LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
+      - if: github.event_name == 'push' && steps.pypi.outputs.version != ''
+        uses: https://gitea.wstation.jarivm.be/lab/ci/package@main
+        with:
+          version: ${{ steps.pypi.outputs.version }}
         env:
           LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
