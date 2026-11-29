@@ -83,7 +83,7 @@ def test_content_outside_the_roots(kb):
 
 
 def test_broken_taxonomy(kb):
-    (kb / "taxonomy" / "types" / "note.yaml").write_text("required: [\n")
+    (kb / ".taxidermist" / "types" / "note.yaml").write_text("required: [\n")
     with pytest.raises(TaxidermistError, match="note.yaml"):
         taxidermist.validate()
 
@@ -137,3 +137,9 @@ def test_unknown_json_keys_are_ignored(monkeypatch, tmp_path):
     monkeypatch.setenv(taxidermist.ENV_VAR, str(p))
     r = taxidermist.validate()
     assert r.faults == [Finding("a.md", "missing", "topic", None, "w")]
+
+
+def test_an_explicit_taxonomy_folder_is_passed_on(kb):
+    assert taxidermist.validate(taxonomy=".taxidermist").ok
+    with pytest.raises(TaxidermistError):
+        taxidermist.validate(taxonomy="elsewhere")

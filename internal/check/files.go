@@ -13,7 +13,7 @@ import (
 // Files returns the files to check, always filtered to the governed roots. With no
 // arguments it walks every root. Arguments are filtered the same way, so a caller
 // never needs its own copy of the root list: a hook hands over every staged file and
-// scope.yaml alone decides which of them the schema governs.
+// the config alone decides which of them the schema governs.
 //
 // A markdown file is a candidate, and a YAML file is one once some doctype has
 // `files:`, unless it sits in the taxonomy directory.
@@ -96,16 +96,16 @@ func Governed(s *schema.Schema, path string) (string, error) {
 		return "", fmt.Errorf("taxidermist: %s is a YAML file, and no doctype in types/ has `files:`", path)
 	}
 	if !candidate(s, p) || !under(p, roots) {
-		return "", fmt.Errorf("taxidermist: %s is not a markdown or YAML file under a root scope.yaml governs", path)
+		return "", fmt.Errorf("taxidermist: %s is not a markdown or YAML file under a root %s governs", path, s.ConfigFile)
 	}
 	return p, nil
 }
 
 // candidate is true for a file the check reads: markdown, or YAML once a doctype
 // governs YAML. Nothing in the taxonomy directory is a candidate; it describes the
-// schema, and format/ is generated.
+// schema. Nor is the docs folder, whose pages are generated and carry fill-in templates.
 func candidate(s *schema.Schema, p string) bool {
-	if under(p, []string{s.Dir}) {
+	if p == filepath.Join(s.Base, s.ConfigFile) || under(p, []string{s.Dir, s.DocsDir}) {
 		return false
 	}
 	return strings.HasSuffix(p, ".md") || (schema.IsYAMLPath(p) && s.HasYAML())

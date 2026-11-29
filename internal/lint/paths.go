@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/jvanmelckebeke/taxidermist/internal/check"
+	"github.com/jvanmelckebeke/taxidermist/internal/docs"
 	"github.com/jvanmelckebeke/taxidermist/internal/schema"
 )
 
@@ -17,7 +18,7 @@ func segmentRules(s *schema.Schema, add adder) {
 		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 			add("segment-path", "segment `%s`: %s does not exist", sg.Path, sg.Dir)
 		} else if !underRoot(s, sg.Dir) {
-			add("segment-path", "segment `%s` is under no root in scope.yaml, so check never reaches it", sg.Path)
+			add("segment-path", "segment `%s` is under no root in %s, so check never reaches it", sg.Path, s.ConfigFile)
 		}
 		if sg.Field != "" && len(s.Owners[sg.Field]) == 0 {
 			add("segment-field", "segment `%s` names field `%s`, which no doctype declares", sg.Path, sg.Field)
@@ -32,8 +33,21 @@ func filesUnderRoot(s *schema.Schema, add adder) {
 	for _, dt := range doctypes {
 		t := s.Types[dt]
 		if t.IsYAML() && !underRoot(s, globDir(t.Files)) && !matchesRoot(s, t.Files) {
-			add("files-under-root", "`%s`: `files: %s` is under no root in scope.yaml, so check never reaches it", dt, t.Files)
+			add("files-under-root", "`%s`: `files: %s` is under no root in %s, so check never reaches it", dt, t.Files, s.ConfigFile)
 		}
+	}
+}
+
+// docsHandWritten: every page in the docs folder is one taxidermist wrote.
+func docsHandWritten(s *schema.Schema, add adder) {
+	own, err := docs.Hand(s)
+	if err != nil {
+		add("docs-hand-written", "%v", err)
+		return
+	}
+	for _, p := range own {
+		add("docs-hand-written", "%s has no GENERATED banner, so `docs` would overwrite or delete it; keep hand-written pages out of %s",
+			schema.Display(p), schema.Display(s.DocsDir))
 	}
 }
 

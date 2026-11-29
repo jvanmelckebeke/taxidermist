@@ -83,7 +83,7 @@ func TestHook(t *testing.T) {
 	b, _ := os.ReadFile(data)
 	_ = os.WriteFile(data, []byte(strings.Replace(string(b), "Runs interviews", "Holds interviews", 1)), 0o644)
 	gitIn(t, dir, "add", data)
-	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, "format/ is stale") {
+	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, ".taxidermist/format is stale") {
 		t.Fatalf("stale vocabulary page: exit %d\n%s", code, errs)
 	}
 	gitIn(t, dir, "reset", "-q", "--hard")
@@ -95,17 +95,17 @@ func TestHook(t *testing.T) {
 	}
 	gitIn(t, dir, "reset", "-q", "--hard")
 
-	p := "taxonomy/types/person.yaml"
+	p := ".taxidermist/types/person.yaml"
 	b, _ = os.ReadFile(p)
 	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "How you know them.", "How you met.", 1)), 0o644)
 	gitIn(t, dir, "add", p)
-	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, "format/ is stale") {
+	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, ".taxidermist/format is stale") {
 		t.Fatalf("stale pages: exit %d\n%s", code, errs)
 	}
 	if code, _, errs := run(t, "docs"); code != 0 {
 		t.Fatal(errs)
 	}
-	gitIn(t, dir, "add", "taxonomy")
+	gitIn(t, dir, "add", ".taxidermist")
 	if code, _, errs := run(t, "hook"); code != 0 {
 		t.Fatalf("after docs: exit %d\n%s", code, errs)
 	}
@@ -164,7 +164,7 @@ func TestDashDashEndsFlags(t *testing.T) {
 		testutil.Write(t, dir, "notes/"+n, "---\ntype: note\ntitle: t\ntopic: nope\ndate: 2026-01-01\n---\n")
 	}
 	t.Chdir(filepath.Join(dir, "notes"))
-	code, out, errs := run(t, "check", "--taxonomy", "../taxonomy", "--json", "--", "-a.md", "-b.md")
+	code, out, errs := run(t, "check", "--taxonomy", "../.taxidermist", "--json", "--", "-a.md", "-b.md")
 	if code != 1 || strings.Count(out, `"value": "nope"`) != 2 {
 		t.Errorf("exit %d\n%s%s", code, out, errs)
 	}
@@ -218,7 +218,7 @@ func TestHintsNameTheRepoInvocation(t *testing.T) {
 	}
 	dir := testutil.CopyExample(t)
 	t.Chdir(dir)
-	scope := "taxonomy/scope.yaml"
+	scope := ".taxidermist.yaml"
 	b, _ := os.ReadFile(scope)
 	_ = os.WriteFile(scope, []byte(string(b)+"invocation: bin/tax {command}\n"), 0o644)
 	run(t, "docs")
@@ -229,11 +229,143 @@ func TestHintsNameTheRepoInvocation(t *testing.T) {
 	gitIn(t, dir, "init", "-q")
 	gitIn(t, dir, "add", "-A")
 	gitIn(t, dir, "commit", "-qm", "init")
-	p := "taxonomy/types/person.yaml"
+	p := ".taxidermist/types/person.yaml"
 	b, _ = os.ReadFile(p)
 	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "How you know them.", "How you met.", 1)), 0o644)
 	gitIn(t, dir, "add", p)
-	if _, _, errs := run(t, "hook"); !strings.Contains(errs, "  -> bin/tax docs --taxonomy taxonomy   then re-stage") {
+	if _, _, errs := run(t, "hook"); !strings.Contains(errs, "  -> bin/tax docs   then re-stage") {
 		t.Errorf("hook hint:\n%s", errs)
+	}
+}
+
+// moveDocs points the copied example's docs at a folder of its own and regenerates it.
+func moveDocs(t *testing.T, dir string) {
+	t.Helper()
+	cfg := filepath.Join(dir, ".taxidermist.yaml")
+	b, _ := os.ReadFile(cfg)
+	_ = os.WriteFile(cfg, []byte(strings.Replace(string(b), "docs: .taxidermist/format", "docs: formatting-docs", 1)), 0o644)
+	_ = os.RemoveAll(filepath.Join(dir, ".taxidermist", "format"))
+}
+
+func TestConfigIsFoundFromTheWorkingDirectory(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	t.Chdir(dir)
+	if code, out, errs := run(t, "check"); code != 0 {
+		t.Fatalf("exit %d\n%s%s", code, out, errs)
+	}
+}
+
+func TestADocsFolderTakesEveryPageAndCheckSkipsIt(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	moveDocs(t, dir)
+	t.Chdir(dir)
+	if code, out, errs := run(t, "docs"); code != 0 {
+		t.Fatalf("docs: exit %d\n%s%s", code, out, errs)
+	}
+	for _, p := range []string{"formatting-docs/README.md", "formatting-docs/note.md", "formatting-docs/vocabularies/team.md"} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s not written", p)
+		}
+	}
+	b, _ := os.ReadFile("formatting-docs/site.md")
+	n, _ := os.ReadFile("formatting-docs/note.md")
+	for file, want := range map[string]string{"site.md": "(../config/teams.yaml)", "note.md": "[../.taxidermist/traits.yaml](../.taxidermist/traits.yaml)"} {
+		body := map[string][]byte{"site.md": b, "note.md": n}[file]
+		if !strings.Contains(string(body), want) {
+			t.Errorf("%s lacks %q", file, want)
+		}
+	}
+	if code, out, errs := run(t, "docs", "--check"); code != 0 {
+		t.Errorf("docs --check: exit %d\n%s%s", code, out, errs)
+	}
+	// Under a root of `.` the generated pages, with their fill-in templates, would be governed.
+	cfg, _ := os.ReadFile(".taxidermist.yaml")
+	root := strings.Replace(string(cfg), "- notes\n- people\n- meetings\n- projects\n- config\n", "- .\n", 1)
+	_ = os.WriteFile(".taxidermist.yaml", []byte(root), 0o644)
+	if code, out, errs := run(t, "check"); code != 0 {
+		t.Errorf("check reads the docs folder: exit %d\n%s%s", code, out, errs)
+	}
+}
+
+func TestDocsRefusesAFolderWithHandWrittenPages(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	moveDocs(t, dir)
+	t.Chdir(dir)
+	testutil.Write(t, dir, "formatting-docs/mine.md", "# mine\n")
+	for _, args := range [][]string{{"docs"}, {"docs", "--check"}} {
+		code, _, errs := run(t, args...)
+		if code != 2 || !strings.Contains(errs, "mine.md") {
+			t.Errorf("%v: exit %d\n%s", args, code, errs)
+		}
+	}
+	if _, err := os.Stat("formatting-docs/mine.md"); err != nil {
+		t.Error("the hand-written page was deleted")
+	}
+}
+
+func TestDocsCheckWithNoFolderIsNotAFault(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	moveDocs(t, dir)
+	t.Chdir(dir)
+	code, out, _ := run(t, "docs", "--check")
+	if code != 0 || !strings.Contains(out, "formatting-docs: not generated") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}
+
+func TestTheOldLayoutStillWorksAndSaysSo(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	cfg := filepath.Join(dir, ".taxidermist.yaml")
+	b, _ := os.ReadFile(cfg)
+	old := strings.Replace(strings.Replace(string(b), "taxonomy: .taxidermist\n", "", 1), "docs: .taxidermist/format\n", "", 1)
+	_ = os.Remove(cfg)
+	testutil.Write(t, dir, ".taxidermist/scope.yaml", old)
+	t.Chdir(dir)
+	if err := os.Rename(".taxidermist", "taxonomy"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"check"}, {"check", "--taxonomy", "taxonomy"}} {
+		code, out, errs := run(t, args...)
+		if code != 0 || !strings.Contains(errs, "taxonomy/scope.yaml is the old layout; see the README's Config file section") {
+			t.Errorf("%v: exit %d\n%s%s", args, code, out, errs)
+		}
+	}
+}
+
+func TestHookRunsDocsCheckForAStagedConfigAndAStagedDocsFile(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := testutil.CopyExample(t)
+	moveDocs(t, dir)
+	t.Chdir(dir)
+	if code, _, errs := run(t, "docs"); code != 0 {
+		t.Fatal(errs)
+	}
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-qm", "init")
+
+	// A page in the docs folder edited by hand is stale, and staging it says so.
+	p := "formatting-docs/note.md"
+	b, _ := os.ReadFile(p)
+	_ = os.WriteFile(p, append(b, "edited\n"...), 0o644)
+	gitIn(t, dir, "add", p)
+	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, "formatting-docs is stale") {
+		t.Fatalf("staged docs file: exit %d\n%s", code, errs)
+	}
+	gitIn(t, dir, "reset", "-q", "--hard")
+
+	// The config moves where the docs go, so staging it must recheck them.
+	cfg, _ := os.ReadFile(".taxidermist.yaml")
+	if err := os.Rename("formatting-docs", "other-docs"); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(".taxidermist.yaml", append([]byte(strings.Replace(string(cfg), "docs: formatting-docs", "docs: other-docs", 1)), "# touched\n"...), 0o644)
+	b, _ = os.ReadFile("other-docs/README.md")
+	_ = os.WriteFile("other-docs/README.md", append(b, "stale\n"...), 0o644)
+	gitIn(t, dir, "add", ".taxidermist.yaml")
+	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, "other-docs is stale") {
+		t.Fatalf("staged config: exit %d\n%s", code, errs)
 	}
 }

@@ -29,6 +29,7 @@ var Rules = []struct{ ID, Doc string }{
 	{"excludes-declared", "a field's excludes names a field every doctype carrying it declares, and sits on a top-level field"},
 	{"files-under-root", "a doctype's files: glob lies under a governed root, or nothing checks the files it names"},
 	{"files-one-type", "no YAML file under a governed root is matched by the files: of two equally specific doctypes"},
+	{"docs-hand-written", "the docs folder holds no markdown without the GENERATED banner, which docs would overwrite or delete"},
 }
 
 // adder records one problem under a rule.
@@ -51,6 +52,7 @@ func Run(s *schema.Schema) []Problem {
 		segmentRules,
 		filesUnderRoot,
 		filesOneType,
+		docsHandWritten,
 	} {
 		step(s, add)
 	}

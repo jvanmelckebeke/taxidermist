@@ -13,8 +13,12 @@ import (
 func loadWith(t *testing.T, rel, body string) error {
 	t.Helper()
 	dir := testutil.CopyExample(t)
-	testutil.Write(t, filepath.Join(dir, "taxonomy"), rel, body)
-	_, err := schema.Load(filepath.Join(dir, "taxonomy"))
+	base := filepath.Join(dir, ".taxidermist")
+	if rel == schema.ConfigName {
+		base = dir
+	}
+	testutil.Write(t, base, rel, body)
+	_, err := schema.Load(filepath.Join(dir, ".taxidermist"))
 	return err
 }
 
@@ -25,7 +29,7 @@ func TestLoadErrors(t *testing.T) {
 		{"duplicate doctype", "types/other.yaml", "type: note\n", "both declare `type: note`"},
 		{"unknown vocabulary", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, vocabulary: nope}\n", "vocabularies/nope.yaml does not exist"},
 		{"definitions and vocabulary", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, vocabulary: topic, definitions: {a: b}}\n", "both `definitions:` and `vocabulary:`"},
-		{"bad ungoverned", "scope.yaml", "roots: [notes]\nungoverned: ignore\n", "takes `error` or `report`"},
+		{"bad ungoverned", ".taxidermist.yaml", "roots: [notes]\nungoverned: ignore\n", "takes `error` or `report`"},
 		{"vocabulary without definitions", "vocabularies/v.yaml", "values: [a]\n", "no `definitions:` mapping"},
 		{"unparseable", "traits.yaml", "traits: [\n", "traits.yaml"},
 		{"typo in a field spec", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, defintions: {a: b}}\n", "unknown key `defintions`"},
@@ -73,7 +77,7 @@ func TestLoadErrors(t *testing.T) {
 }
 
 func TestTypeDefaultsToTheFileStem(t *testing.T) {
-	s, err := schema.Load(filepath.Join(testutil.Example(), "taxonomy"))
+	s, err := schema.Load(filepath.Join(testutil.Example(), ".taxidermist"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +88,7 @@ func TestTypeDefaultsToTheFileStem(t *testing.T) {
 
 func TestOwnFieldsWinOverSingletonsOverTraits(t *testing.T) {
 	dir := testutil.CopyExample(t)
-	tax := filepath.Join(dir, "taxonomy")
+	tax := filepath.Join(dir, ".taxidermist")
 	p := filepath.Join(tax, "types", "note.yaml")
 	b, _ := os.ReadFile(p)
 	_ = os.WriteFile(p, []byte(string(b)+"  topic:\n    value: str\n    definitions:\n      only: The note's own list.\n    guidance: g\n"), 0o644)
@@ -112,7 +116,7 @@ func TestSegmentLoadErrors(t *testing.T) {
 		{"typo", "- {path: projects/*, vocabulary: topic, feild: topic}\n", "unknown key `feild`"},
 	}
 	for _, c := range cases {
-		err := loadWith(t, "scope.yaml", strings.Replace(scope, "%s", c.seg, 1))
+		err := loadWith(t, ".taxidermist.yaml", strings.Replace(scope, "%s", c.seg, 1))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
 		}
@@ -121,7 +125,7 @@ func TestSegmentLoadErrors(t *testing.T) {
 
 func TestADefinitionCanSayWhatAValueIsNotFor(t *testing.T) {
 	dir := testutil.CopyExample(t)
-	tax := filepath.Join(dir, "taxonomy")
+	tax := filepath.Join(dir, ".taxidermist")
 	testutil.Write(t, tax, "vocabularies/v.yaml", "definitions:\n"+
 		"  plain: A string.\n"+
 		"  full: {means: Yes this., not: Not that.}\n"+
@@ -159,7 +163,7 @@ func TestADefinitionCanSayWhatAValueIsNotFor(t *testing.T) {
 
 func TestFieldDefinitionsTakeTheSameForms(t *testing.T) {
 	dir := testutil.CopyExample(t)
-	tax := filepath.Join(dir, "taxonomy")
+	tax := filepath.Join(dir, ".taxidermist")
 	p := filepath.Join(tax, "types", "note.yaml")
 	b, _ := os.ReadFile(p)
 	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "draft: Still being written.",
@@ -185,7 +189,7 @@ func TestADirectoryPlaceholderMayNameARequiredWhenField(t *testing.T) {
 func TestAVocabularyReadsItsValuesFromADataFile(t *testing.T) {
 	dir := testutil.CopyExample(t)
 	testutil.Write(t, dir, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\ntopics:\n  a: {meaning: The first.}\n  b: {}\n")
-	tax := filepath.Join(dir, "taxonomy")
+	tax := filepath.Join(dir, ".taxidermist")
 	testutil.Write(t, tax, "vocabularies/listed.yaml", "from: config/site.yaml\nat: topics\nmeans: meaning\n")
 	s, err := schema.Load(tax)
 	if err != nil {
@@ -202,7 +206,7 @@ func TestAVocabularyReadsItsValuesFromADataFile(t *testing.T) {
 
 func TestSlugScopeTakesKnownValuesAndNeedsAFolder(t *testing.T) {
 	dir := testutil.CopyExample(t)
-	tax := filepath.Join(dir, "taxonomy")
+	tax := filepath.Join(dir, ".taxidermist")
 	for _, c := range []struct {
 		body string
 		ok   bool
