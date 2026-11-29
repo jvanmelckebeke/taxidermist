@@ -17,8 +17,9 @@ func runHook(args []string, stdout, stderr io.Writer) int {
 	fs, tax := newFlags("hook", `taxidermist hook
 
 The pre-commit gate. Checks only; it never rewrites a file.
-  1. when anything under the taxonomy, or a data file a vocabulary reads with from:,
-     is staged: format/ must be current (docs --check)
+  1. when anything under the schema folder or the docs folder, .taxidermist.yaml, or a
+     data file a vocabulary reads with from:, is staged: the docs folder must be
+     current (docs --check)
   2. the staged markdown and YAML must match the schema (check, on those files only)
 
 Scoped to staged files on purpose: a repo-wide gate would block every commit until
@@ -27,16 +28,16 @@ Audit the backlog with "taxidermist check".`, stderr)
 	if _, err := parse(fs, args); err != nil {
 		return flagExit(err)
 	}
-	staged, taxChanged, ok := stagedFiles(*tax, stderr)
+	s, ok := load(*tax, stderr)
+	if !ok {
+		return 2
+	}
+	staged, taxChanged, ok := stagedFiles(s, stderr)
 	if !ok {
 		return 2
 	}
 	if !taxChanged && len(staged) == 0 {
 		return 0
-	}
-	s, ok := load(*tax, stderr)
-	if !ok {
-		return 2
 	}
 	// A vocabulary read with `from:` is rendered from its data file, so a change to
 	// that file can leave format/ stale without touching the taxonomy.
@@ -60,8 +61,8 @@ Audit the backlog with "taxidermist check".`, stderr)
 }
 
 // stagedFiles lists the staged markdown and YAML files, absolute, and whether
-// anything under the taxonomy is staged. It reports to stderr when git fails.
-func stagedFiles(tax string, stderr io.Writer) (staged []string, taxChanged, ok bool) {
+// anything the docs depend on is staged: the schema folder, the docs folder or the config. It reports to stderr when git fails.
+func stagedFiles(s *schema.Schema, stderr io.Writer) (staged []string, taxChanged, ok bool) {
 	top, err := git("rev-parse", "--show-toplevel")
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "taxidermist hook: not inside a git work tree:", err)
@@ -73,15 +74,18 @@ func stagedFiles(tax string, stderr io.Writer) (staged []string, taxChanged, ok 
 		_, _ = fmt.Fprintln(stderr, "taxidermist hook:", err)
 		return nil, false, false
 	}
-	taxAbs, _ := filepath.Abs(tax)
+	config := filepath.Join(s.Base, s.ConfigFile)
 	for _, name := range strings.Split(out, "\x00") {
 		if name == "" {
 			continue
 		}
 		p := filepath.Join(top, filepath.FromSlash(name))
-		if p == taxAbs || strings.HasPrefix(p, taxAbs+string(filepath.Separator)) {
-			taxChanged = true
+		for _, dir := range []string{s.Dir, s.DocsDir} {
+			if p == dir || strings.HasPrefix(p, dir+string(filepath.Separator)) {
+				taxChanged = true
+			}
 		}
+		taxChanged = taxChanged || p == config
 		if strings.HasSuffix(p, ".md") || schema.IsYAMLPath(p) {
 			staged = append(staged, p)
 		}
@@ -89,19 +93,19 @@ func stagedFiles(tax string, stderr io.Writer) (staged []string, taxChanged, ok 
 	return staged, taxChanged, true
 }
 
-// pagesGate blocks the commit when format/ is stale.
+// pagesGate blocks the commit when the docs folder is stale.
 func pagesGate(s *schema.Schema, tax string, stderr io.Writer) int {
 	if docsSync(s, true, io.Discard, stderr) == 0 {
 		return 0
 	}
 	// The hint repeats the hook's own --taxonomy unless the invocation already names one.
 	docs := s.Command("docs")
-	if !strings.Contains(docs, "--taxonomy") {
+	if tax != "" && !strings.Contains(docs, "--taxonomy") {
 		docs += " --taxonomy " + tax
 	}
-	_, _ = fmt.Fprintf(stderr, "\ncommit blocked: %s/format/ is stale vs the schema.\n"+
+	_, _ = fmt.Fprintf(stderr, "\ncommit blocked: %s is stale vs the schema.\n"+
 		"  -> %s   then re-stage, or   git commit --no-verify\n\n",
-		schema.Display(s.Dir), docs)
+		schema.Display(s.DocsDir), docs)
 	return 1
 }
 

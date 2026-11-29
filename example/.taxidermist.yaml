@@ -1,4 +1,12 @@
-# The directories this schema governs, relative to the taxonomy's parent.
+# This file sits beside the schema folder, and every path in it is relative to this file's folder.
+
+# The schema folder. Defaults to .taxidermist.
+taxonomy: .taxidermist
+
+# Where `taxidermist docs` writes the generated pages. Defaults to <taxonomy>/format.
+docs: .taxidermist/format
+
+# The directories this schema governs.
 roots:
 - notes
 - people
