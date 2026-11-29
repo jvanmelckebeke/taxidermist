@@ -96,10 +96,37 @@ func TestAReferenceToAYAMLFileTakesItsTopLevelKeys(t *testing.T) {
 	}
 }
 
-func TestTwoDoctypesMatchingOneFileIsAFault(t *testing.T) {
+func TestTwoEquallySpecificGlobsMatchingOneFileIsAFault(t *testing.T) {
 	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
+		testutil.Write(t, dir, "taxonomy/types/site.yaml", strings.Replace(read(t, dir, "taxonomy/types/site.yaml"), "files: config/site.yaml", "files: config/si*.yaml", 1))
 		testutil.Write(t, dir, "taxonomy/types/everything.yaml", "files: config/*.yaml\n")
 	}), "value <file>")
+}
+
+func TestALiteralSegmentBeatsAWildcardOne(t *testing.T) {
+	// config/site.yaml is also matched by config/*.yaml, and the literal glob wins.
+	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
+		testutil.Write(t, dir, "taxonomy/types/everything.yaml", "files: config/*.yaml\n")
+	}))
+}
+
+func TestTheLeftmostLiteralSegmentDecides(t *testing.T) {
+	// Both globs match config/site.yaml. `*/site.yaml` is literal in the last segment,
+	// `config/*.yaml` in the first, and the first wins, so site.yaml's own type is used
+	// and the other two never compete.
+	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
+		testutil.Write(t, dir, "taxonomy/types/site.yaml", strings.Replace(read(t, dir, "taxonomy/types/site.yaml"), "files: config/site.yaml", "files: config/*.yaml", 1))
+		testutil.Write(t, dir, "taxonomy/types/other.yaml", "files: '*/site.yaml'\n")
+	}))
+}
+
+func read(t *testing.T, dir, rel string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 func TestYAMLIsLeftAloneUntilADoctypeHasFiles(t *testing.T) {

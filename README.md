@@ -236,8 +236,14 @@ governed root takes the doctype whose glob matches it. The path decides the
 doctype, not a field, since many such files have nowhere to put a `type:` key. A
 file no glob matches is not checked and is never a fault, as a page with no
 frontmatter is not; `ungoverned: report` tallies it under `<yaml>`, so
-`check --ungoverned` lists it. Two globs matching one file is a fault
-in `check` and in `lint`. Until some type has `files:`, YAML files are not checked
+`check --ungoverned` lists it.
+
+When several globs match one file, the most specific one wins. Compare the globs
+segment by segment from the left. At the first segment where exactly one is a
+literal and the other has a wildcard (`*`, `?` or `[`), the literal glob wins. So
+`repos/*/org.yaml` and `repos/*/*.yaml` can both be types, and `repos/bus/org.yaml`
+takes the first. Two globs equally specific for one file, such as `config/s*.yaml`
+and `config/*e.yaml`, stay a fault in `check` and in `lint`. Until some type has `files:`, YAML files are not checked
 at all. Markdown keeps choosing its doctype with `type:`.
 
 `shape:` says what the file's top level is:
