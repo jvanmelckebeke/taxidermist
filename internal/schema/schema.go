@@ -165,16 +165,47 @@ func (s *Schema) HasYAML() bool {
 	return false
 }
 
-// TypesOf returns the doctypes whose `files:` glob matches rel, a slash path relative
-// to Base, sorted by doctype.
+// TypesOf returns the doctypes that claim the YAML file rel, a slash path relative to
+// Base, sorted by doctype. It is the one place a file's type is resolved: every doctype
+// whose `files:` glob matches competes, and a glob with a literal segment beats one
+// with a wildcard in the same place, compared segment by segment from the left. So
+// `repos/*/org.yaml` beats `repos/*/*.yaml` for repos/bus/org.yaml. More than one
+// result means no match beats the others, which callers report as a fault. The result
+// holds every match that no other match beats, so it does not depend on doctype order.
 func (s *Schema) TypesOf(rel string) []*Type {
-	var out []*Type
+	var matches, out []*Type
 	for _, dt := range s.Doctypes() {
 		if t := s.Types[dt]; t.IsYAML() && Fnmatch(rel, t.Files) {
+			matches = append(matches, t)
+		}
+	}
+	for _, t := range matches {
+		beaten := false
+		for _, o := range matches {
+			beaten = beaten || moreSpecific(o.Files, t.Files) > 0
+		}
+		if !beaten {
 			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// moreSpecific is 1 when glob a beats b, -1 when b beats a and 0 when neither does. The
+// first segment, from the left, where exactly one glob is literal decides. Only the
+// segments both globs have are compared, so a glob that runs out first ties.
+func moreSpecific(a, b string) int {
+	as, bs := strings.Split(a, "/"), strings.Split(b, "/")
+	for i := 0; i < len(as) && i < len(bs); i++ {
+		la, lb := !strings.ContainsAny(as[i], "*?["), !strings.ContainsAny(bs[i], "*?[")
+		switch {
+		case la && !lb:
+			return 1
+		case lb && !la:
+			return -1
+		}
+	}
+	return 0
 }
 
 // PageDoctypes are the doctypes a markdown page's `type:` may name, sorted.

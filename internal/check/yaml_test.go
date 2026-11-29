@@ -96,10 +96,37 @@ func TestAReferenceToAYAMLFileTakesItsTopLevelKeys(t *testing.T) {
 	}
 }
 
-func TestTwoDoctypesMatchingOneFileIsAFault(t *testing.T) {
+func TestTwoEquallySpecificGlobsMatchingOneFileIsAFault(t *testing.T) {
 	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
+		testutil.Write(t, dir, "taxonomy/types/site.yaml", strings.Replace(read(t, dir, "taxonomy/types/site.yaml"), "files: config/site.yaml", "files: config/si*.yaml", 1))
 		testutil.Write(t, dir, "taxonomy/types/everything.yaml", "files: config/*.yaml\n")
 	}), "value <file>")
+}
+
+func TestALiteralSegmentBeatsAWildcardOne(t *testing.T) {
+	// config/site.yaml is also matched by config/*.yaml, and the literal glob wins.
+	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
+		testutil.Write(t, dir, "taxonomy/types/everything.yaml", "files: config/*.yaml\n")
+	}))
+}
+
+func TestTheLeftmostLiteralSegmentDecides(t *testing.T) {
+	// Both globs match config/site.yaml. `*/site.yaml` is literal in the last segment,
+	// `config/*.yaml` in the first, and the first wins, so site.yaml's own type is used
+	// and the other two never compete.
+	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
+		testutil.Write(t, dir, "taxonomy/types/site.yaml", strings.Replace(read(t, dir, "taxonomy/types/site.yaml"), "files: config/site.yaml", "files: config/*.yaml", 1))
+		testutil.Write(t, dir, "taxonomy/types/other.yaml", "files: '*/site.yaml'\n")
+	}))
+}
+
+func read(t *testing.T, dir, rel string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 func TestYAMLIsLeftAloneUntilADoctypeHasFiles(t *testing.T) {
@@ -186,5 +213,17 @@ func TestFacetsKeepABlockScalarOnOneLine(t *testing.T) {
 	Facets(&b, s, files)
 	if want := "    name: 1/1  two\\nlines\\n(1)\n"; !strings.Contains(b.String(), want) {
 		t.Errorf("facets lacks %q:\n%s", want, b.String())
+	}
+}
+
+func TestTheResultDoesNotDependOnDoctypeOrder(t *testing.T) {
+	// All three match config/a/x.yaml. `b` ties `a` and `c`, and `c` beats `a`, so the
+	// answer is a fault however the doctypes are named.
+	for _, names := range [][3]string{{"a", "b", "c"}, {"b", "c", "a"}, {"c", "a", "b"}} {
+		expect(t, faults(t, "config/a/x.yaml", "k: 1\n", func(dir string) {
+			testutil.Write(t, dir, "taxonomy/types/"+names[0]+".yaml", "files: config/*/*\n")
+			testutil.Write(t, dir, "taxonomy/types/"+names[1]+".yaml", "files: config/*\n")
+			testutil.Write(t, dir, "taxonomy/types/"+names[2]+".yaml", "files: config/*/x.yaml\n")
+		}), "value <file>")
 	}
 }

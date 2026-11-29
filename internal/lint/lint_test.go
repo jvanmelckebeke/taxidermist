@@ -92,7 +92,10 @@ func TestEachRuleFires(t *testing.T) {
 			replaceIn(t, filepath.Join(tax, "types", "site.yaml"), "files: config/site.yaml", "files: elsewhere/site.yaml")
 		},
 		"files-one-type": func(tax string) {
-			replaceIn(t, filepath.Join(tax, "types", "site.yaml"), "files: config/site.yaml", "files: config/*.yaml")
+			replaceIn(t, filepath.Join(tax, "types", "site.yaml"), "files: config/site.yaml", "files: config/si*.yaml")
+			if err := os.WriteFile(filepath.Join(tax, "types", "everything.yaml"), []byte("files: config/*e.yaml\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
 		},
 		"guidance": func(tax string) {
 			replaceIn(t, filepath.Join(tax, "types", "person.yaml"), "    guidance: How you know them.\n", "")
