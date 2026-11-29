@@ -19,7 +19,6 @@ func TestTheConfigNamesTheDocsFolder(t *testing.T) {
 	if want := filepath.Join(dir, ".taxidermist", "format"); s.DocsDir != want {
 		t.Errorf("DocsDir = %s, want %s", s.DocsDir, want)
 	}
-	loadWith(t, ".taxidermist.yaml", "roots: [notes]\ndocs: out\n")
 	d2 := testutil.CopyExample(t)
 	testutil.Write(t, d2, ".taxidermist.yaml", "roots: [notes]\ndocs: out\n")
 	s, err = schema.Load(filepath.Join(d2, ".taxidermist"))
