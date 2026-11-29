@@ -243,7 +243,15 @@ segment by segment from the left. At the first segment where exactly one is a
 literal and the other has a wildcard (`*`, `?` or `[`), the literal glob wins. So
 `repos/*/org.yaml` and `repos/*/*.yaml` can both be types, and `repos/bus/org.yaml`
 takes the first. Two globs equally specific for one file, such as `config/s*.yaml`
-and `config/*e.yaml`, stay a fault in `check` and in `lint`. Until some type has `files:`, YAML files are not checked
+and `config/*e.yaml`, stay a fault in `check` and in `lint`. The order of the types
+never matters: a type is dropped only when some other matching glob beats it.
+
+A `*` matches across `/` here, so globs of different lengths can match one file, and
+the segments are those of the glob, not of the path. Only the segments both globs
+have are compared, so `repos/*` and `repos/*/org.yaml` tie for `repos/bus/org.yaml`
+and are a fault.
+
+Until some type has `files:`, YAML files are not checked
 at all. Markdown keeps choosing its doctype with `type:`.
 
 `shape:` says what the file's top level is:
@@ -318,7 +326,7 @@ Every command takes `--taxonomy DIR` (default `taxonomy`). Exit codes: 0 clean,
 its `pattern`, repeats the field its spec `excludes`, names a page of the wrong
 `reference_type`, names a `members:` entry the page does not list, or sits outside its
 `directory:` or `path:`, and a YAML file no
-doctype or two doctypes match), `type`, `missing` (a required field is absent), `unknown`
+doctype, or two equally specific doctypes, match), `type`, `missing` (a required field is absent), `unknown`
 (an undeclared key), `shape` (wrong keys inside an object or list item), `parse` (a
 block that opens and doesn't parse, which leaves the file invisible to every
 reader, or a YAML file that doesn't parse) and `segment` (a folder name off its
@@ -335,7 +343,7 @@ and that its `field` is one some doctype declares. A rule naming a vocabulary th
 doesn't exist, or a pattern that doesn't compile, is a schema error. It flags an
 `excludes` naming a field that some doctype carrying the field doesn't declare, an
 `excludes` on a nested key, which nothing checks, a `files:` glob under no governed
-root, and a YAML file that two doctypes' `files:` match.
+root, and a YAML file that two equally specific `files:` globs match.
 
 ## JSON output
 

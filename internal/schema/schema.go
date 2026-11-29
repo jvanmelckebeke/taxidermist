@@ -170,22 +170,21 @@ func (s *Schema) HasYAML() bool {
 // whose `files:` glob matches competes, and a glob with a literal segment beats one
 // with a wildcard in the same place, compared segment by segment from the left. So
 // `repos/*/org.yaml` beats `repos/*/*.yaml` for repos/bus/org.yaml. More than one
-// result means the best globs are equally specific, which callers report as a fault.
+// result means no match beats the others, which callers report as a fault. The result
+// holds every match that no other match beats, so it does not depend on doctype order.
 func (s *Schema) TypesOf(rel string) []*Type {
-	var out []*Type
+	var matches, out []*Type
 	for _, dt := range s.Doctypes() {
-		t := s.Types[dt]
-		if !t.IsYAML() || !Fnmatch(rel, t.Files) {
-			continue
+		if t := s.Types[dt]; t.IsYAML() && Fnmatch(rel, t.Files) {
+			matches = append(matches, t)
 		}
-		if len(out) == 0 {
-			out = append(out, t)
-			continue
+	}
+	for _, t := range matches {
+		beaten := false
+		for _, o := range matches {
+			beaten = beaten || moreSpecific(o.Files, t.Files) > 0
 		}
-		switch c := moreSpecific(t.Files, out[0].Files); {
-		case c > 0:
-			out = []*Type{t}
-		case c == 0:
+		if !beaten {
 			out = append(out, t)
 		}
 	}
@@ -193,7 +192,8 @@ func (s *Schema) TypesOf(rel string) []*Type {
 }
 
 // moreSpecific is 1 when glob a beats b, -1 when b beats a and 0 when neither does. The
-// first segment, from the left, where exactly one glob is literal decides.
+// first segment, from the left, where exactly one glob is literal decides. Only the
+// segments both globs have are compared, so a glob that runs out first ties.
 func moreSpecific(a, b string) int {
 	as, bs := strings.Split(a, "/"), strings.Split(b, "/")
 	for i := 0; i < len(as) && i < len(bs); i++ {

@@ -215,3 +215,15 @@ func TestFacetsKeepABlockScalarOnOneLine(t *testing.T) {
 		t.Errorf("facets lacks %q:\n%s", want, b.String())
 	}
 }
+
+func TestTheResultDoesNotDependOnDoctypeOrder(t *testing.T) {
+	// All three match config/a/x.yaml. `b` ties `a` and `c`, and `c` beats `a`, so the
+	// answer is a fault however the doctypes are named.
+	for _, names := range [][3]string{{"a", "b", "c"}, {"b", "c", "a"}, {"c", "a", "b"}} {
+		expect(t, faults(t, "config/a/x.yaml", "k: 1\n", func(dir string) {
+			testutil.Write(t, dir, "taxonomy/types/"+names[0]+".yaml", "files: config/*/*\n")
+			testutil.Write(t, dir, "taxonomy/types/"+names[1]+".yaml", "files: config/*\n")
+			testutil.Write(t, dir, "taxonomy/types/"+names[2]+".yaml", "files: config/*/x.yaml\n")
+		}), "value <file>")
+	}
+}
