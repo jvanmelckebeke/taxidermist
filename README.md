@@ -367,7 +367,7 @@ taxidermist hook               the pre-commit gate
 Every command takes `--taxonomy DIR`, the schema folder. Without it the config in the
 working directory decides (see Config file). `docs --check` with no docs folder on disk
 prints `<dir>: not generated` and exits 0, since a repo that has never run `docs` has
-no pages to be stale (the lab/ci action used to test for the folder itself). Exit codes: 0 clean,
+no pages to be stale. Exit codes: 0 clean,
 1 faults, 2 a usage or schema error.
 
 `check` reports seven kinds of fault: `value` (a value that isn't allowed, misses
