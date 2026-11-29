@@ -3,8 +3,8 @@ name: publish
 # On main: tags the next version from the merged PR's semver label and publishes the Python package to
 # claude-tools' PyPI registry (lab/ci's pypi action), then builds the linux/amd64 binary with that version
 # and publishes it as generic package claude-tools/taxidermist, version <sha>, through lab/ci's package
-# action. A release (not semver:none) is published a second time under its tag, such as v0.17.1, which is
-# the version lab/ci's taxidermist action installs. The pushed tag reaches GitHub through the push mirror, where release.yml builds the release.
+# action. A release (not semver:none) is published a second time under its tag, such as v0.17.1, so a
+# release can be fetched by version. The pushed tag reaches GitHub through the push mirror, where release.yml builds the release.
 # On a pull request it builds the same files and uploads nothing.
 on:
   push:
