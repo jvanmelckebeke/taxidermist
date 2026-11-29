@@ -40,7 +40,7 @@ Audit the backlog with "taxidermist check".`, stderr)
 		return 0
 	}
 	// A vocabulary read with `from:` is rendered from its data file, so a change to
-	// that file can leave format/ stale without touching the taxonomy.
+	// that file can leave the docs folder stale without touching the taxonomy.
 	for _, v := range s.Vocabularies {
 		if v.Source != nil {
 			taxChanged = taxChanged || slices.Contains(staged, filepath.Join(s.Base, filepath.FromSlash(v.Source.From)))

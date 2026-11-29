@@ -107,12 +107,36 @@ func decide(cfg, dir string) (where, error) {
 		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 			return where{}, errf("%s names the schema folder %s, which is not a directory.", Display(cfg), Display(dir))
 		}
+		if err := checkNamed(cfg, dir); err != nil {
+			return where{}, err
+		}
 		return where{config: cfg, dir: dir}, nil
 	case exists(old):
 		return where{config: old, dir: dir, legacy: true}, nil
 	}
 	return where{}, errf("no %s at %s and no %s. Run from the repo root, or pass --taxonomy DIR.",
 		ConfigName, Display(filepath.Dir(cfg)), Display(old))
+}
+
+// checkNamed rejects a config whose `taxonomy:` is not the folder it is being loaded
+// with. The flag reaches only the folder beside the config, so `taxonomy:` must name
+// one, and a caller passing another folder must not get this config's roots applied to it.
+func checkNamed(cfg, dir string) error {
+	var c rawConfig
+	if err := readFile(cfg, &c); err != nil {
+		return err
+	}
+	if c.Taxonomy == "" {
+		return nil
+	}
+	name := filepath.Clean(filepath.FromSlash(c.Taxonomy))
+	if name == "." || name == ".." || strings.ContainsRune(name, filepath.Separator) {
+		return errf("%s sets `taxonomy: %s`; it must name a folder directly beside the config.", Display(cfg), c.Taxonomy)
+	}
+	if want := filepath.Join(filepath.Dir(cfg), name); want != dir {
+		return errf("%s sets `taxonomy: %s`, but the schema folder being loaded is %s.", Display(cfg), c.Taxonomy, Display(dir))
+	}
+	return nil
 }
 
 func readFile(path string, out any) error {
@@ -167,16 +191,21 @@ func (s *Schema) loadConfig(w where) ([]rawSegment, error) {
 	return c.Segments, nil
 }
 
-// checkDocsDir rejects a docs folder that is the schema folder, the config's folder or
-// a governed root, since generated pages there would be read as schema or as governed
-// pages, and `docs` deletes the pages it no longer generates.
+// checkDocsDir rejects a docs folder that is, or contains, the schema folder, the
+// config's folder or a governed root. Generated pages there would be read as schema or
+// as governed pages, `check` skips everything under the docs folder, and `docs` deletes
+// the pages it no longer generates.
 func (s *Schema) checkDocsDir() error {
-	bad := map[string]string{s.Dir: "the schema folder", s.Base: "the folder holding the config"}
+	type kept struct{ path, what string }
+	bad := []kept{{s.Dir, "the schema folder"}, {s.Base, "the folder holding the config"}}
 	for _, r := range s.Roots {
-		bad[filepath.Clean(filepath.Join(s.Base, r))] = "a governed root"
+		bad = append(bad, kept{filepath.Clean(filepath.Join(s.Base, r)), "a governed root"})
 	}
-	if what, ok := bad[s.DocsDir]; ok {
-		return errf("`docs: %s` is %s. Name a folder of its own for the generated pages.", Display(s.DocsDir), what)
+	for _, k := range bad {
+		if k.path == s.DocsDir || strings.HasPrefix(k.path, s.DocsDir+string(filepath.Separator)) {
+			return errf("`docs: %s` is or contains %s (%s). Name a folder of its own for the generated pages.",
+				Display(s.DocsDir), k.what, Display(k.path))
+		}
 	}
 	return nil
 }

@@ -331,3 +331,41 @@ func TestTheOldLayoutStillWorksAndSaysSo(t *testing.T) {
 		}
 	}
 }
+
+func TestHookRunsDocsCheckForAStagedConfigAndAStagedDocsFile(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := testutil.CopyExample(t)
+	moveDocs(t, dir)
+	t.Chdir(dir)
+	if code, _, errs := run(t, "docs"); code != 0 {
+		t.Fatal(errs)
+	}
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "add", "-A")
+	gitIn(t, dir, "commit", "-qm", "init")
+
+	// A page in the docs folder edited by hand is stale, and staging it says so.
+	p := "formatting-docs/note.md"
+	b, _ := os.ReadFile(p)
+	_ = os.WriteFile(p, append(b, "edited\n"...), 0o644)
+	gitIn(t, dir, "add", p)
+	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, "formatting-docs is stale") {
+		t.Fatalf("staged docs file: exit %d\n%s", code, errs)
+	}
+	gitIn(t, dir, "reset", "-q", "--hard")
+
+	// The config moves where the docs go, so staging it must recheck them.
+	cfg, _ := os.ReadFile(".taxidermist.yaml")
+	if err := os.Rename("formatting-docs", "other-docs"); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(".taxidermist.yaml", append([]byte(strings.Replace(string(cfg), "docs: formatting-docs", "docs: other-docs", 1)), "# touched\n"...), 0o644)
+	b, _ = os.ReadFile("other-docs/README.md")
+	_ = os.WriteFile("other-docs/README.md", append(b, "stale\n"...), 0o644)
+	gitIn(t, dir, "add", ".taxidermist.yaml")
+	if code, _, errs := run(t, "hook"); code != 1 || !strings.Contains(errs, "other-docs is stale") {
+		t.Fatalf("staged config: exit %d\n%s", code, errs)
+	}
+}

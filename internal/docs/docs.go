@@ -1,4 +1,4 @@
-// Package docs renders taxonomy/format/: one page per doctype with a fill-in template
+// Package docs renders the docs folder: one page per doctype with a fill-in template
 // and every vocabulary it uses, and one page per vocabulary under vocabularies/.
 //
 // The schema is split across several files so each stays readable, and that split is

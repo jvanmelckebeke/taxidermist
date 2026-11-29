@@ -38,7 +38,7 @@ func TestAnUnknownConfigKeyIsASchemaError(t *testing.T) {
 }
 
 func TestADocsFolderCannotBeTheSchemaTheConfigFolderOrARoot(t *testing.T) {
-	for docs, want := range map[string]string{".taxidermist": "the schema folder", ".": "the folder holding the config", "notes": "a governed root"} {
+	for docs, want := range map[string]string{".taxidermist": "the schema folder", ".": "is or contains", "notes": "a governed root"} {
 		err := loadWith(t, ".taxidermist.yaml", "roots: [notes]\ndocs: "+docs+"\n")
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("docs: %s: err = %v, want %q", docs, err, want)
@@ -65,5 +65,48 @@ func TestTheOldScopeYAMLLoadsAsLegacy(t *testing.T) {
 	}
 	if !s.Legacy || s.Base != dir {
 		t.Errorf("Legacy = %v, Base = %s", s.Legacy, s.Base)
+	}
+}
+
+func TestTheFlagMustNameTheFolderTheConfigSays(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	testutil.Write(t, dir, ".taxidermist.yaml", "taxonomy: schema\nroots: [notes]\n")
+	_, err := schema.Load(filepath.Join(dir, ".taxidermist"))
+	if err == nil || !strings.Contains(err.Error(), "`taxonomy: schema`") {
+		t.Errorf("a flag naming another folder: err = %v", err)
+	}
+	if err := os.Rename(filepath.Join(dir, ".taxidermist"), filepath.Join(dir, "schema")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := schema.Load(filepath.Join(dir, "schema")); err != nil {
+		t.Errorf("the folder the config names: %v", err)
+	}
+}
+
+func TestTheConfigsFolderMustBeBesideIt(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	testutil.Write(t, dir, ".taxidermist.yaml", "taxonomy: tools/tax\nroots: [notes]\n")
+	if err := os.MkdirAll(filepath.Join(dir, "tools"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, ".taxidermist"), filepath.Join(dir, "tools", "tax")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	_, err := schema.Load("")
+	if err == nil || !strings.Contains(err.Error(), "directly beside the config") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestADocsFolderCannotContainTheSchemaOrARoot(t *testing.T) {
+	for _, c := range []struct{ docs, roots string }{
+		{"notes", "[notes/guides]"},
+		{".", "[notes]"},
+	} {
+		err := loadWith(t, ".taxidermist.yaml", "roots: "+c.roots+"\ndocs: "+c.docs+"\n")
+		if err == nil || !strings.Contains(err.Error(), "is or contains") {
+			t.Errorf("docs: %s: err = %v", c.docs, err)
+		}
 	}
 }
