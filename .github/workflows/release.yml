@@ -1,5 +1,5 @@
-# Runs on the tag that Gitea's push mirror brings over: Gitea's publish.yml tags each merge, and this
-# turns the tag into the GitHub release that action.yml and scripts/install.sh download.
+# Runs on the tag that Gitea's publish.yml pushes and the push mirror brings over, and
+# turns it into the GitHub release that action.yml and scripts/install.sh download.
 name: release
 
 on:

@@ -19,6 +19,19 @@ go install github.com/jvanmelckebeke/taxidermist/cmd/taxidermist@latest
 
 From a clone: `go install ./cmd/taxidermist`.
 
+Each release tag `v<x.y.z>` is also published to Gitea's generic package registry as
+version `v<x.y.z>` of package `claude-tools/taxidermist`. It holds `taxidermist`, the
+linux/amd64 binary, and `SHA256SUMS`. Anyone can read both without a token:
+
+```sh
+base=https://gitea.wstation.jarivm.be/api/packages/claude-tools/generic/taxidermist/v0.17.1
+curl -fsSLO "$base/taxidermist" -O "$base/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS
+chmod +x taxidermist
+```
+
+A merge labelled `semver:none` makes no tag and so no `v<x.y.z>` version.
+
 Each `v*` tag publishes a GitHub release with
 `taxidermist_<version>_<os>_<arch>.tar.gz` for linux/amd64, linux/arm64 and
 darwin/arm64, the binary at the archive root, and a `checksums.txt` of sha256 sums.
