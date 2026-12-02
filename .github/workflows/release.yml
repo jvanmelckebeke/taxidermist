@@ -1,4 +1,4 @@
-# Runs on the tag that Gitea's push mirror brings over: Gitea's publish.yml tags each merge, and this
+# Runs on the tag that Gitea's push mirror brings over: Gitea's publish.yml tags each merge that isn't semver:none, and this
 # turns the tag into the GitHub release that action.yml and scripts/install.sh download.
 name: release
 
