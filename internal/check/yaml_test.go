@@ -102,7 +102,9 @@ func globRef(t *testing.T) func(dir string) {
 		p := filepath.Join(dir, ".taxidermist", "types", "rota-week.yaml")
 		b, _ := os.ReadFile(p)
 		b = []byte(strings.Replace(string(b), "reference: config/teams.yaml", "reference: repos/*/*.yaml", 1))
-		os.WriteFile(p, b, 0o644)
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
 		testutil.Write(t, dir, "repos/bus/key-proxy.yaml", "x: 1\n")
 		testutil.Write(t, dir, "repos/lab/ci.yml", "x: 1\n")
 		testutil.Write(t, dir, "repos/lab/deep/er.yaml", "x: 1\n")

@@ -198,7 +198,7 @@ func (c *Checker) pages(ref string) map[string]bool {
 		if real, err := filepath.EvalSymlinks(base); err == nil {
 			base = real
 		}
-		filepath.WalkDir(base, func(p string, d os.DirEntry, err error) error {
+		_ = filepath.WalkDir(base, func(p string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return nil
 			}
