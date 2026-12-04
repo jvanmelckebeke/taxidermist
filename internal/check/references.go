@@ -1,7 +1,9 @@
 package check
 
 import (
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -192,16 +194,14 @@ func (c *Checker) pages(ref string) map[string]bool {
 	}
 	out := map[string]bool{}
 	if schema.IsYAMLGlob(ref) {
-		root, _ := schema.GlobRoot(ref)
-		base := filepath.Join(c.S.Base, root)
-		matches, _ := filepath.Glob(filepath.Join(c.S.Base, ref))
-		for _, p := range matches {
-			if st, err := os.Stat(p); err != nil || st.IsDir() {
+		root, rest := schema.GlobRoot(ref)
+		fsys := os.DirFS(filepath.Join(c.S.Base, root))
+		matches, _ := fs.Glob(fsys, rest)
+		for _, rel := range matches {
+			if st, err := fs.Stat(fsys, rel); err != nil || st.IsDir() {
 				continue
 			}
-			rel, _ := filepath.Rel(base, p)
-			rel = filepath.ToSlash(rel)
-			out[strings.TrimSuffix(rel, filepath.Ext(rel))] = true
+			out[strings.TrimSuffix(rel, path.Ext(rel))] = true
 		}
 	} else if schema.IsYAMLPath(ref) {
 		raw, _ := os.ReadFile(filepath.Join(c.S.Base, ref))

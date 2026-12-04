@@ -143,6 +143,17 @@ func TestAYAMLGlobTakesTheQuestionMarkAndBracketWildcards(t *testing.T) {
 	expect(t, faults(t, "config/rota.yaml", week("bus/key-proxy"), with("repos/b?/*.yaml")), "value [0].team")
 }
 
+func TestAYAMLGlobFollowsASymlinkedSubdirectory(t *testing.T) {
+	edit := func(dir string) {
+		globRef(t)(dir)
+		testutil.Write(t, dir, "elsewhere/svc.yaml", "x: 1\n")
+		if err := os.Symlink(filepath.Join(dir, "elsewhere"), filepath.Join(dir, "repos", "lnk")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expect(t, faults(t, "config/rota.yaml", "- {week: 2026-W27, team: lnk/svc, person: bob}\n", edit))
+}
+
 func TestTwoEquallySpecificGlobsMatchingOneFileIsAFault(t *testing.T) {
 	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
 		testutil.Write(t, dir, ".taxidermist/types/site.yaml", strings.Replace(read(t, dir, ".taxidermist/types/site.yaml"), "files: config/site.yaml", "files: config/si*.yaml", 1))
