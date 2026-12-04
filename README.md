@@ -199,6 +199,21 @@ The format pages print `not:` in its own column. A vocabulary file in
 `vocabularies/` has the same `definitions:` mapping, and may nest values one level
 under group names; a group can't hold a value called `means` or `not`.
 
+A vocabulary that anchors each value to a day sets `requires_date: true`. Every definition
+in it then needs a `date:`, one ISO day (`2026-11-26`) written once, so it must be a
+mapping with `means:` and `date:`. Without `requires_date:` a `date:` is a schema error,
+and so is `requires_date:` on a vocabulary read with `from:`. Fields' own `definitions:`
+take no `date:`. The vocabulary's format page gets a `date` column.
+
+```yaml
+# .taxidermist/vocabularies/timeline.yaml
+requires_date: true
+definitions:
+  bok-rate-decision-2026:
+    means: The record of the Bank of Korea's 26 November 2026 rate decision.
+    date: 2026-11-26
+```
+
 A `value: map` is a mapping whose keys are names rather than fields, such as topic
 name to its meaning. `key:` checks the names and `values:` or `schema:` checks what
 each one holds:

@@ -14,14 +14,18 @@ func vocabLink(name string) string {
 
 // valuesTable is the table of a field's or a vocabulary's values and what each means.
 func valuesTable(enum []schema.Def, groups bool) []string {
-	grouped, nots := false, false
+	grouped, nots, dated := false, false, false
 	for _, d := range enum {
 		grouped = grouped || (groups && d.Group != "")
 		nots = nots || d.Not != ""
+		dated = dated || d.Date != ""
 	}
 	head, rule := "| value |", "|---|"
 	if grouped {
 		head, rule = head+" group |", rule+"---|"
+	}
+	if dated {
+		head, rule = head+" date |", rule+"---|"
 	}
 	head, rule = head+" means |", rule+"---|"
 	if nots {
@@ -42,6 +46,9 @@ func valuesTable(enum []schema.Def, groups bool) []string {
 		row := "| `" + x + "` |"
 		if grouped {
 			row += " " + d.Group + " |"
+		}
+		if dated {
+			row += " " + d.Date + " |"
 		}
 		means := cell(d.Means)
 		if d.Layer {

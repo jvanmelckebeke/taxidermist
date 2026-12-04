@@ -386,3 +386,22 @@ func TestWhenTextWordsEmptyConditions(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestADatedVocabularyPageHasADateColumn(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	tax := filepath.Join(dir, ".taxidermist")
+	testutil.Write(t, tax, "vocabularies/event.yaml", "requires_date: true\ndefinitions:\n  strike: {means: A strike., date: 2026-11-26}\n")
+	s, err := schema.Load(tax)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages, err := Pages(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"| value | date | means |", "| `strike` | 2026-11-26 | A strike. |"} {
+		if !strings.Contains(pages["vocabularies/event"], w) {
+			t.Errorf("event page lacks %q:\n%s", w, pages["vocabularies/event"])
+		}
+	}
+}
