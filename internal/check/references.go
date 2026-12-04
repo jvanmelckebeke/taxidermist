@@ -2,6 +2,7 @@ package check
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -18,7 +19,9 @@ import (
 // directory the field names, so `reference: collections` reaches every kind's
 // subfolder. A `<dir>/*` reference names directories instead: the value is a folder
 // directly under <dir> that holds an index.md, and the pages inside it are not values.
-// A reference to a YAML file takes that file's top-level keys. With `reference_type:`,
+// A reference to a YAML file takes that file's top-level keys. A reference to a YAML
+// glob, such as `repos/*/*.yaml`, takes one value per matched file: its path below the
+// directory before the first wildcard, without the extension (`bus/key-proxy`). With `reference_type:`,
 // only a page whose own `type:` is that doctype counts, read from index.md for `<dir>/*`.
 func (c *Checker) references(label string, v any, spec *schema.Field, add adder) {
 	ref := spec.Reference
@@ -44,6 +47,11 @@ func (c *Checker) references(label string, v any, spec *schema.Field, add adder)
 		}
 		var why string
 		switch {
+		case schema.IsYAMLGlob(ref):
+			why = "not the path of a file matching " + schema.Display(filepath.Join(c.S.Base, ref)) +
+				", without its extension. The glob matches " + strconv.Itoa(len(pages)) + " files"
+			add("value", label, x, why)
+			continue
 		case schema.IsYAMLPath(ref):
 			why = "not a top-level key of " + shown
 			if _, err := os.Stat(filepath.Join(c.S.Base, ref)); err != nil {
@@ -184,7 +192,24 @@ func (c *Checker) pages(ref string) map[string]bool {
 		return p
 	}
 	out := map[string]bool{}
-	if schema.IsYAMLPath(ref) {
+	if schema.IsYAMLGlob(ref) {
+		root, rest := schema.GlobRoot(ref)
+		base := filepath.Join(c.S.Base, root)
+		if real, err := filepath.EvalSymlinks(base); err == nil {
+			base = real
+		}
+		_ = filepath.WalkDir(base, func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			rel, _ := filepath.Rel(base, p)
+			rel = filepath.ToSlash(rel)
+			if ok, _ := path.Match(rest, rel); ok {
+				out[strings.TrimSuffix(rel, filepath.Ext(rel))] = true
+			}
+			return nil
+		})
+	} else if schema.IsYAMLPath(ref) {
 		raw, _ := os.ReadFile(filepath.Join(c.S.Base, ref))
 		var root yaml.Node
 		if yaml.Unmarshal(raw, &root) == nil && len(root.Content) > 0 && root.Content[0].Kind == yaml.MappingNode {

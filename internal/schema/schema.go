@@ -240,9 +240,27 @@ func (s *Schema) Globs() []string {
 	return out
 }
 
-// IsYAMLPath is true for a .yaml or .yml path.
+// IsYAMLPath is true for a .yaml or .yml path, a glob such as `repos/*/*.yaml` included.
 func IsYAMLPath(p string) bool {
 	return strings.HasSuffix(p, ".yaml") || strings.HasSuffix(p, ".yml")
+}
+
+// IsYAMLGlob is true for a YAML path with a wildcard in it. A `reference:` to one
+// takes a value per matched file, not per key.
+func IsYAMLGlob(p string) bool {
+	return IsYAMLPath(p) && strings.ContainsAny(p, "*?[")
+}
+
+// GlobRoot splits a glob into the directory before its first wildcard segment and
+// the rest, so `repos/*/*.yaml` gives `repos` and `*/*.yaml`.
+func GlobRoot(glob string) (root, rest string) {
+	segs := strings.Split(glob, "/")
+	for i, s := range segs {
+		if strings.ContainsAny(s, "*?[") {
+			return strings.Join(segs[:i], "/"), strings.Join(segs[i:], "/")
+		}
+	}
+	return glob, ""
 }
 
 // read decodes one schema file. A missing file is empty.
