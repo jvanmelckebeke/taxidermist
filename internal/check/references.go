@@ -2,7 +2,6 @@ package check
 
 import (
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -193,22 +192,17 @@ func (c *Checker) pages(ref string) map[string]bool {
 	}
 	out := map[string]bool{}
 	if schema.IsYAMLGlob(ref) {
-		root, rest := schema.GlobRoot(ref)
+		root, _ := schema.GlobRoot(ref)
 		base := filepath.Join(c.S.Base, root)
-		if real, err := filepath.EvalSymlinks(base); err == nil {
-			base = real
-		}
-		_ = filepath.WalkDir(base, func(p string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return nil
+		matches, _ := filepath.Glob(filepath.Join(c.S.Base, ref))
+		for _, p := range matches {
+			if st, err := os.Stat(p); err != nil || st.IsDir() {
+				continue
 			}
 			rel, _ := filepath.Rel(base, p)
 			rel = filepath.ToSlash(rel)
-			if ok, _ := path.Match(rest, rel); ok {
-				out[strings.TrimSuffix(rel, filepath.Ext(rel))] = true
-			}
-			return nil
-		})
+			out[strings.TrimSuffix(rel, filepath.Ext(rel))] = true
+		}
 	} else if schema.IsYAMLPath(ref) {
 		raw, _ := os.ReadFile(filepath.Join(c.S.Base, ref))
 		var root yaml.Node

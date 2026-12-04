@@ -124,6 +124,25 @@ func TestAReferenceToAYAMLGlobTakesEachFilesPathWithoutItsExtension(t *testing.T
 	}
 }
 
+func TestAYAMLGlobTakesTheQuestionMarkAndBracketWildcards(t *testing.T) {
+	week := func(team string) string { return "- {week: 2026-W27, team: " + team + ", person: bob}\n" }
+	with := func(glob string) func(dir string) {
+		return func(dir string) {
+			globRef(t)(dir)
+			p := filepath.Join(dir, ".taxidermist", "types", "rota-week.yaml")
+			b, _ := os.ReadFile(p)
+			if err := os.WriteFile(p, []byte(strings.Replace(string(b), "repos/*/*.yaml", glob, 1)), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	expect(t, faults(t, "config/rota.yaml", week("bus/key-proxy"), with("repos/b?s/*.yaml")))
+	expect(t, faults(t, "config/rota.yaml", week("lab/ci"), with("repos/[bl]*/*.yml")))
+	expect(t, faults(t, "config/rota.yaml", week("bus/key-proxy"), with("repos/[a-c]*/*.yaml")))
+	expect(t, faults(t, "config/rota.yaml", week("lab/ci"), with("repos/[a-c]*/*.yml")), "value [0].team")
+	expect(t, faults(t, "config/rota.yaml", week("bus/key-proxy"), with("repos/b?/*.yaml")), "value [0].team")
+}
+
 func TestTwoEquallySpecificGlobsMatchingOneFileIsAFault(t *testing.T) {
 	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
 		testutil.Write(t, dir, ".taxidermist/types/site.yaml", strings.Replace(read(t, dir, ".taxidermist/types/site.yaml"), "files: config/site.yaml", "files: config/si*.yaml", 1))
