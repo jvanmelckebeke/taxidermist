@@ -96,6 +96,32 @@ func TestAReferenceToAYAMLFileTakesItsTopLevelKeys(t *testing.T) {
 	}
 }
 
+// globRef points rota's team field at one file per repo, repos/<org>/<name>.yaml.
+func globRef(t *testing.T) func(dir string) {
+	return func(dir string) {
+		p := filepath.Join(dir, ".taxidermist", "types", "rota-week.yaml")
+		b, _ := os.ReadFile(p)
+		b = []byte(strings.Replace(string(b), "reference: config/teams.yaml", "reference: repos/*/*.yaml", 1))
+		os.WriteFile(p, b, 0o644)
+		testutil.Write(t, dir, "repos/bus/key-proxy.yaml", "x: 1\n")
+		testutil.Write(t, dir, "repos/lab/ci.yml", "x: 1\n")
+		testutil.Write(t, dir, "repos/lab/deep/er.yaml", "x: 1\n")
+		testutil.Write(t, dir, "repos/loose.yaml", "x: 1\n")
+	}
+}
+
+func TestAReferenceToAYAMLGlobTakesEachFilesPathWithoutItsExtension(t *testing.T) {
+	week := func(team string) string { return "- {week: 2026-W27, team: " + team + ", person: bob}\n" }
+	expect(t, faults(t, "config/rota.yaml", week("bus/key-proxy"), globRef(t)))
+	got := checked(t, "config/rota.yaml", week("lab/ci"), globRef(t))
+	if len(got) != 1 || !strings.Contains(got[0].Why, "repos/*/*.yaml, without its extension. The glob matches 1 files") {
+		t.Errorf("a .yml file does not match a .yaml glob: %+v", got)
+	}
+	for _, miss := range []string{"loose", "lab/deep/er", "bus/key-proxy.yaml", "bus", "ghosts/none"} {
+		expect(t, faults(t, "config/rota.yaml", week(miss), globRef(t)), "value [0].team")
+	}
+}
+
 func TestTwoEquallySpecificGlobsMatchingOneFileIsAFault(t *testing.T) {
 	expect(t, faults(t, "config/site.yaml", "name: n\ntimezone: Europe/Brussels\n", func(dir string) {
 		testutil.Write(t, dir, ".taxidermist/types/site.yaml", strings.Replace(read(t, dir, ".taxidermist/types/site.yaml"), "files: config/site.yaml", "files: config/si*.yaml", 1))

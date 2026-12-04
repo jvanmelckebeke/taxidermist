@@ -290,9 +290,13 @@ func joinAnd(xs []string) string {
 
 // refTarget names what a `reference:` resolves against, linked: the pages anywhere
 // under a directory, for `<dir>/*` the directories directly under it that hold an
-// index.md, or the top-level keys of a YAML file.
+// index.md, the top-level keys of a YAML file, or the extensionless paths a YAML glob matches.
 func refTarget(f *schema.Field) string {
 	ref := f.Reference
+	if schema.IsYAMLGlob(ref) {
+		root, _ := schema.GlobRoot(ref)
+		return "path of a file matching `" + ref + "`, below [`" + root + "/`](../../" + root + "/) and without its extension"
+	}
 	if schema.IsYAMLPath(ref) {
 		return "top-level key of [`" + ref + "`](../../" + ref + ")"
 	}
