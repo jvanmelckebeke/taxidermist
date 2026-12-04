@@ -62,15 +62,15 @@ func (m *Meaning) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
-// isMeaning tells a `{means, not}` definition from a vocabulary group, which is also
-// a mapping: a definition is the mapping with a `means` or `not` key, so neither can
-// be a value name inside a group.
+// isMeaning tells a `{means, not, date}` definition from a vocabulary group, which is
+// also a mapping: a definition is the mapping with a `means`, `not` or `date` key, so
+// none of them can be a value name inside a group.
 func isMeaning(n *yaml.Node) bool {
 	if n.Kind != yaml.MappingNode {
 		return true
 	}
 	for i := 0; i < len(n.Content); i += 2 {
-		if k := n.Content[i].Value; k == "means" || k == "not" {
+		if k := n.Content[i].Value; k == "means" || k == "not" || k == "date" {
 			return true
 		}
 	}

@@ -197,7 +197,7 @@ definitions:
 
 The format pages print `not:` in its own column. A vocabulary file in
 `vocabularies/` has the same `definitions:` mapping, and may nest values one level
-under group names; a group can't hold a value called `means` or `not`.
+under group names; a group can't hold a value called `means`, `not` or `date`.
 
 A vocabulary that anchors each value to a day sets `requires_date: true`. Every definition
 in it then needs a `date:`, one ISO day (`2026-11-26`) written once, so it must be a
