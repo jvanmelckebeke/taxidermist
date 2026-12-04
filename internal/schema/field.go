@@ -87,7 +87,7 @@ type Field struct {
 	Dynamic     bool             `yaml:"dynamic"`
 	Schema      Ordered[*Field]  `yaml:"schema"`         // keys of a `value: object`, or of each value of a `value: map`
 	Items       Ordered[*Field]  `yaml:"items"`          // keys of each mapping in a `value: list`
-	Reference   string           `yaml:"reference"`      // a directory of pages, `<dir>/*`, a YAML file whose top-level keys are the values, or a YAML glob such as `repos/*/*.yaml` whose matched paths are
+	Reference   string           `yaml:"reference"`      // a directory of pages, `<dir>/*`, a YAML file whose top-level keys are the values, or a YAML glob such as `repos/*/*.yaml`, whose matched files' paths below the glob's root, extension removed, are the values
 	RefType     string           `yaml:"reference_type"` // the `type:` a referenced page must declare
 	Members     string           `yaml:"members"`        // a list field of the referenced page; `<slug>::<member>` is a value when the page lists the member there
 	Pattern     string           `yaml:"pattern"`        // a regular expression every scalar value matches
