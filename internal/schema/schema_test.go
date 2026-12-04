@@ -66,6 +66,15 @@ func TestLoadErrors(t *testing.T) {
 		{"from outside the repo", "vocabularies/team.yaml", "from: ../teams.yaml\n", "a file in this repo"},
 		{"from a file no type governs", "vocabularies/team.yaml", "from: people/alice.md\n", "which no type governs"},
 		{"at without from", "vocabularies/v.yaml", "at: x\ndefinitions: {a: b}\n", "go with `from:`"},
+		{"requires_date without a date", "vocabularies/v.yaml", "requires_date: true\ndefinitions:\n  a: {means: b}\n", "`a` has no `date:`"},
+		{"requires_date with a plain meaning", "vocabularies/v.yaml", "requires_date: true\ndefinitions:\n  a: b\n", "`a` has no `date:`"},
+		{"date without requires_date", "vocabularies/v.yaml", "definitions:\n  a: {means: b, date: 2026-01-02}\n", "needs `requires_date: true`"},
+		{"date not ISO", "vocabularies/v.yaml", "requires_date: true\ndefinitions:\n  a: {means: b, date: 02/01/2026}\n", "not an ISO date"},
+		{"date not a day", "vocabularies/v.yaml", "requires_date: true\ndefinitions:\n  a: {means: b, date: 2026-02-30}\n", "not an ISO date"},
+		{"date as a list", "vocabularies/v.yaml", "requires_date: true\ndefinitions:\n  a: {means: b, date: [2026-01-02]}\n", "a"},
+		{"date twice", "vocabularies/v.yaml", "requires_date: true\ndefinitions:\n  a: {means: b, date: 2026-01-02, date: 2026-01-03}\n", "date"},
+		{"requires_date with from", "vocabularies/team.yaml", "requires_date: true\nfrom: config/teams.yaml\n", "goes with `definitions:`"},
+		{"date in a field's definitions", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, definitions: {a: {means: b, date: 2026-01-02}}}\n", "Only a vocabulary definition takes it"},
 		{"at naming no mapping", "vocabularies/team.yaml", "from: config/teams.yaml\nat: platform.lead\n", "holds no mapping there"},
 	}
 	for _, c := range cases {
@@ -220,5 +229,20 @@ func TestSlugScopeTakesKnownValuesAndNeedsAFolder(t *testing.T) {
 		if _, err := schema.Load(tax); (err == nil) != c.ok {
 			t.Errorf("%q: err = %v", c.body, err)
 		}
+	}
+}
+
+func TestRequiresDateVocabulary(t *testing.T) {
+	body := "requires_date: true\ndefinitions:\n  a: {means: one, date: 2026-11-26}\n  g:\n    b: {means: two, date: 2026-01-02}\n"
+	dir := testutil.CopyExample(t)
+	tax := filepath.Join(dir, ".taxidermist")
+	testutil.Write(t, tax, "vocabularies/v.yaml", body)
+	s, err := schema.Load(tax)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := s.Vocabularies["v"]
+	if !v.RequiresDate || len(v.Defs) != 2 || v.Defs[0].Date != "2026-11-26" || v.Defs[1].Date != "2026-01-02" {
+		t.Errorf("vocabulary v = %+v", v)
 	}
 }

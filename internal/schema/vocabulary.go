@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -14,6 +15,9 @@ import (
 type Vocabulary struct {
 	Defs   []Def
 	Source *Source // set when the values are read from a data file with `from:`
+	// RequiresDate is set by `requires_date: true`: every definition then carries `date:`,
+	// one ISO day that anchors the value, which Def.Date holds.
+	RequiresDate bool
 }
 
 // Source is where a vocabulary read with `from:` takes its values: the keys of the
@@ -30,13 +34,17 @@ func (s *Schema) loadVocabularies() error {
 		name := strings.TrimSuffix(filepath.Base(file), ".yaml")
 		rel := "vocabularies/" + name + ".yaml"
 		var v struct {
-			Definitions Ordered[yaml.Node] `yaml:"definitions"`
-			Source      `yaml:",inline"`
+			Definitions  Ordered[yaml.Node] `yaml:"definitions"`
+			RequiresDate bool               `yaml:"requires_date"`
+			Source       `yaml:",inline"`
 		}
 		if err := read(s.Dir, rel, &v); err != nil {
 			return err
 		}
 		if v.From != "" {
+			if v.RequiresDate {
+				return errf("%s: `requires_date:` goes with `definitions:`, not `from:`.", rel)
+			}
 			if len(v.Definitions.Keys) > 0 {
 				return errf("%s has both `from:` and `definitions:`. Keep one list.", rel)
 			}
@@ -63,7 +71,8 @@ func (s *Schema) loadVocabularies() error {
 					return errf("%s: group `%s`: %v", rel, key, err)
 				}
 				for j, k := range group.Keys {
-					defs = append(defs, Def{Key: k, Means: group.Vals[j].Means, Not: group.Vals[j].Not, Group: key})
+					g := group.Vals[j]
+					defs = append(defs, Def{Key: k, Means: g.Means, Not: g.Not, Group: key, Date: g.Date})
 				}
 				continue
 			}
@@ -71,9 +80,30 @@ func (s *Schema) loadVocabularies() error {
 			if err := node.Decode(&m); err != nil {
 				return errf("%s: `%s`: %v", rel, key, err)
 			}
-			defs = append(defs, Def{Key: key, Means: m.Means, Not: m.Not})
+			defs = append(defs, Def{Key: key, Means: m.Means, Not: m.Not, Date: m.Date})
 		}
-		s.Vocabularies[name] = &Vocabulary{Defs: defs}
+		for _, d := range defs {
+			if err := checkDate(rel, d, v.RequiresDate); err != nil {
+				return err
+			}
+		}
+		s.Vocabularies[name] = &Vocabulary{Defs: defs, RequiresDate: v.RequiresDate}
+	}
+	return nil
+}
+
+// checkDate holds a definition to its vocabulary's `requires_date:`: with it every
+// definition has a `date:` that is one ISO day, without it none does.
+func checkDate(rel string, d Def, required bool) error {
+	switch {
+	case d.Date == "" && required:
+		return errf("%s: `%s` has no `date:`, which `requires_date: true` makes required.", rel, d.Key)
+	case d.Date != "" && !required:
+		return errf("%s: `%s` has a `date:`, which needs `requires_date: true` in this vocabulary.", rel, d.Key)
+	case d.Date != "":
+		if _, err := time.Parse(time.DateOnly, d.Date); err != nil {
+			return errf("%s: `%s` has `date: %s`, which is not an ISO date (YYYY-MM-DD).", rel, d.Key, d.Date)
+		}
 	}
 	return nil
 }

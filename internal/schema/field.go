@@ -16,6 +16,7 @@ type Def struct {
 	Not   string // what the value is not for, where a neighbour is easy to confuse with it
 	Group string // the vocabulary group it sits under, if any
 	Layer bool   // a layer of a `children:` tree that is not a value by itself
+	Date  string // the ISO anchor date of a vocabulary definition, when its vocabulary has `requires_date:`
 }
 
 // SortedKeys are the keys of a list of definitions, sorted, once each.
@@ -41,13 +42,14 @@ type Meaning struct {
 	Not      string           `yaml:"not"`
 	Children Ordered[Meaning] `yaml:"children"`
 	LeafOnly *bool            `yaml:"leaf_only"`
+	Date     string           `yaml:"date"`
 }
 
 func (m *Meaning) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind == yaml.ScalarNode {
 		return n.Decode(&m.Means)
 	}
-	if err := strict(n, "a definition", "means", "not", "children", "leaf_only"); err != nil {
+	if err := strict(n, "a definition", "means", "not", "children", "leaf_only", "date"); err != nil {
 		return err
 	}
 	type plain Meaning
@@ -197,6 +199,9 @@ func (s *Schema) bind(f *Field, where string) error {
 			}
 			if strings.Contains(k, "::") {
 				return errf("%s: field `%s` has a definition `%s` containing `::`, which separates the layers of a path.", where, f.Name, k)
+			}
+			if m.Date != "" {
+				return errf("%s: field `%s` has `date:` on `%s`. Only a vocabulary definition takes it, in a vocabulary with `requires_date: true`.", where, f.Name, key)
 			}
 			kids := len(m.Children.Keys) > 0
 			if m.LeafOnly != nil && !kids {
