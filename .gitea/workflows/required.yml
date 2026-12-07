@@ -7,23 +7,30 @@ jobs:
   go:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the full history
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       # The go action puts Go on PATH, which the Python tests need to build the binary they test.
-      - uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
-      - uses: https://gitea.wstation.jarivm.be/lab/ci/python@main
+      - name: gofmt, go vet, golangci-lint and go test on the Go, and Go on PATH for the Python tests
+        uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
+      - name: ruff and pytest on the Python
+        uses: https://gitea.wstation.jarivm.be/lab/ci/python@main
         with:
           working-directory: python
 
   gitattributes:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: https://gitea.wstation.jarivm.be/lab/ci/gitattributes@main
+      - name: Check out the repo
+        uses: actions/checkout@v4
+      - name: gitattributes match the files
+        uses: https://gitea.wstation.jarivm.be/lab/ci/gitattributes@main
 
   shell:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: https://gitea.wstation.jarivm.be/lab/ci/shellcheck@main
+      - name: Check out the repo
+        uses: actions/checkout@v4
+      - name: shellcheck passes on the shell scripts
+        uses: https://gitea.wstation.jarivm.be/lab/ci/shellcheck@main
