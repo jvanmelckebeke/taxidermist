@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: PR carries exactly one semver label
+      - name: PR carries exactly one semver label, and the Python package builds
         uses: https://gitea.wstation.jarivm.be/lab/ci/pypi@v1
         with:
           mode: label

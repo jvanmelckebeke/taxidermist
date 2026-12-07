@@ -12,7 +12,7 @@ jobs:
         with:
           fetch-depth: 0
       # The go action puts Go on PATH, which the Python tests need to build the binary they test.
-      - name: Go is on PATH for the Python tests
+      - name: gofmt, go vet, golangci-lint and go test on the Go, and Go on PATH for the Python tests
         uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
       - name: ruff and pytest on the Python
         uses: https://gitea.wstation.jarivm.be/lab/ci/python@main

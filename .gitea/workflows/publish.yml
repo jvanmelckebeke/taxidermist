@@ -26,7 +26,7 @@ jobs:
         with:
           fetch-depth: 0
       # Puts Go on PATH under lab/ci's toolcache lock, which setup-go alone doesn't take.
-      - name: Go is on PATH for the build
+      - name: gofmt, go vet, golangci-lint and go test on the Go, and Go on PATH for the build
         uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
       - name: Publish the Python package to the PyPI registry
         id: pypi
