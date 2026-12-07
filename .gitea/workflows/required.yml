@@ -14,7 +14,7 @@ jobs:
       # The go action puts Go on PATH, which the Python tests need to build the binary they test.
       - name: Go is on PATH for the Python tests
         uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
-      - name: ruff, pyright and pytest on the Python
+      - name: ruff and pytest on the Python
         uses: https://gitea.wstation.jarivm.be/lab/ci/python@main
         with:
           working-directory: python
