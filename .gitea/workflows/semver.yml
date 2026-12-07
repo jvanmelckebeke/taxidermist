@@ -16,10 +16,12 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the full history
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: https://gitea.wstation.jarivm.be/lab/ci/pypi@v1
+      - name: PR carries exactly one semver label
+        uses: https://gitea.wstation.jarivm.be/lab/ci/pypi@v1
         with:
           mode: label
           working-directory: python

@@ -21,12 +21,15 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the full history
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       # Puts Go on PATH under lab/ci's toolcache lock, which setup-go alone doesn't take.
-      - uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
-      - id: pypi
+      - name: Go is on PATH for the build
+        uses: https://gitea.wstation.jarivm.be/lab/ci/go@main
+      - name: Publish the Python package to the PyPI registry
+        id: pypi
         if: github.event_name == 'push'
         uses: https://gitea.wstation.jarivm.be/lab/ci/pypi@v1
         with:
@@ -37,10 +40,12 @@ jobs:
           LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
       - name: build
         run: scripts/build-dist.sh "${{ steps.pypi.outputs.version }}"
-      - uses: https://gitea.wstation.jarivm.be/lab/ci/package@main
+      - name: Publish the build as a package
+        uses: https://gitea.wstation.jarivm.be/lab/ci/package@main
         env:
           LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
-      - if: github.event_name == 'push' && steps.pypi.outputs.version != ''
+      - name: Publish the build again under its release tag
+        if: github.event_name == 'push' && steps.pypi.outputs.version != ''
         uses: https://gitea.wstation.jarivm.be/lab/ci/package@main
         with:
           version: ${{ steps.pypi.outputs.version }}
