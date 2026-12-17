@@ -1,0 +1,3 @@
+setup:
+  - run: uv sync --frozen
+    dir: python

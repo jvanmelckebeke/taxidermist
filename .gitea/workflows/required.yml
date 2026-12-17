@@ -34,3 +34,13 @@ jobs:
         uses: actions/checkout@v4
       - name: shellcheck passes on the shell scripts
         uses: https://gitea.wstation.jarivm.be/lab/ci/shellcheck@main
+
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+      - name: setup / .orch/setup.yaml against worker-kit's schema
+        uses: https://gitea.wstation.jarivm.be/lab/ci/setup@main
+        env:
+          LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
