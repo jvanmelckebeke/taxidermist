@@ -30,7 +30,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 chmod +x taxidermist
 ```
 
-A merge that releases nothing makes no tag and so no `v<x.y.z>` version.
+A PR can be labelled to release nothing. Its merge makes no tag and so no `v<x.y.z>` version.
 
 Each `v*` tag publishes a GitHub release with
 `taxidermist_<version>_<os>_<arch>.tar.gz` for linux/amd64, linux/arm64 and
@@ -546,7 +546,8 @@ The repo lives at gitea.wstation.jarivm.be/claude-tools/taxidermist, and
 github.com/jvanmelckebeke/taxidermist is a push mirror of it. A pull request on
 Gitea carries exactly one of `semver/patch`, `semver/minor`, `semver/major` or
 `semver/none`. A merge publishes the linux/amd64 binary as the generic package
-`claude-tools/taxidermist`, whose version is the commit sha. Unless the merge releases nothing, it also tags the next `v*` version and publishes the Python
+`claude-tools/taxidermist`, whose version is the commit sha. Unless the merge
+releases nothing, it also tags the next `v*` version and publishes the Python
 package to claude-tools' Gitea PyPI registry. The mirror carries the tag to
 GitHub, where `release.yml` builds the release.
 

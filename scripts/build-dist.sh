@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the linux/amd64 binary into dist/ for lab/ci's package action. $1 is the
-# tag publish.yml just released; it is empty on a pull request and for a merge that releases nothing,
-# and the version is then what `git describe` says.
+# tag publish.yml just released; it is empty on a pull request and for a merge
+# that releases nothing, and the version is then what `git describe` says.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=${1:-}
