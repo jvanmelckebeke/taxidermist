@@ -1,6 +1,6 @@
 name: semver
 
-# Every PR carries exactly one of semver:patch, semver:minor, semver:major or semver:none. publish.yml
+# Every PR carries exactly one semver label, which sets the level of the release it makes. publish.yml
 # reads it after the merge to pick the next v* tag. housekeeping's branch protection names this job, so
 # renaming the workflow or the job needs a change in machines/wstation/iac/gitea/repos.yaml there.
 on:

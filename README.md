@@ -30,7 +30,7 @@ sha256sum -c --ignore-missing SHA256SUMS
 chmod +x taxidermist
 ```
 
-A merge labelled `semver:none` makes no tag and so no `v<x.y.z>` version.
+A merge that releases nothing makes no tag and so no `v<x.y.z>` version.
 
 Each `v*` tag publishes a GitHub release with
 `taxidermist_<version>_<os>_<arch>.tar.gz` for linux/amd64, linux/arm64 and
@@ -544,10 +544,9 @@ In a field spec or a type file, an unknown key is a schema error, so a typo like
 
 The repo lives at gitea.wstation.jarivm.be/claude-tools/taxidermist, and
 github.com/jvanmelckebeke/taxidermist is a push mirror of it. A pull request on
-Gitea carries exactly one of `semver:patch`, `semver:minor`, `semver:major` or
-`semver:none`. A merge publishes the linux/amd64 binary as the generic package
-`claude-tools/taxidermist`, whose version is the commit sha. Unless the label is
-`semver:none`, it also tags the next `v*` version and publishes the Python
+Gitea carries exactly one of `semver/patch`, `semver/minor`, `semver/major` or
+`semver/none`. A merge publishes the linux/amd64 binary as the generic package
+`claude-tools/taxidermist`, whose version is the commit sha. Unless the merge releases nothing, it also tags the next `v*` version and publishes the Python
 package to claude-tools' Gitea PyPI registry. The mirror carries the tag to
 GitHub, where `release.yml` builds the release.
 
