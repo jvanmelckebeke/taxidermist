@@ -1,0 +1,3 @@
+install:
+  kind: binary
+  commands: [taxidermist]

@@ -44,3 +44,13 @@ jobs:
         uses: https://gitea.wstation.jarivm.be/lab/ci/setup@main
         env:
           LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
+
+  orch-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+      - name: orch-paths / platform paths, and tool.yaml against the desktop reader
+        uses: https://gitea.wstation.jarivm.be/lab/ci/orch-paths@main
+        env:
+          LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
