@@ -145,7 +145,7 @@ func (s *Schema) checkReferenceTypes() error {
 	}
 	for _, dt := range s.Doctypes() {
 		t := s.Types[dt]
-		for _, f := range append([]*Field{t.Key}, t.Fields.Vals...) {
+		for _, f := range append([]*Field{t.Key, t.Values}, t.Fields.Vals...) {
 			if err := walk(f, "types/"+t.Slug+".yaml"); err != nil {
 				return err
 			}

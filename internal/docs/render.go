@@ -55,6 +55,9 @@ func (p *typePage) heading() []string {
 	switch t.Shape {
 	case "map":
 		line := "One entry per top-level key, each with the fields below."
+		if t.Values != nil {
+			line = "One entry per top-level key, each a single value as described below."
+		}
 		if t.Key != nil {
 			if rule := keyRule(t.Key); rule != "" {
 				line += " The key " + rule + "."
@@ -90,6 +93,8 @@ func (p *typePage) copyThis() []string {
 	switch {
 	case !t.IsYAML():
 		L = append(append(append(L, "---"), body...), "---")
+	case t.Values != nil:
+		L = append(L, template("<name>", t.Values, "", "")...)
 	case t.Shape == "map":
 		L = append(L, "<name>:")
 		for _, b := range body {
@@ -123,6 +128,9 @@ func (p *typePage) conditions() []string {
 
 // fieldGuide says, for every field, what to put there and which values it takes.
 func (p *typePage) fieldGuide() []string {
+	if v := p.t.Values; v != nil {
+		return append([]string{"## What to put in each entry", ""}, describe("<name>", v, "")...)
+	}
 	L := []string{"## What to put in each field", ""}
 	for _, name := range p.names {
 		f := p.spec(name)
@@ -130,23 +138,41 @@ func (p *typePage) fieldGuide() []string {
 		if p.required[name] {
 			req = "required"
 		}
-		L = append(L, "**`"+name+"`** · "+req+" · `"+valueType(f)+"`"+matches(f)+"  ")
-		if f.Guidance != "" {
-			L = append(L, f.Guidance)
-		} else {
-			L = append(L, "_No guidance written yet. Add `guidance:` to this field in the schema._")
-		}
-		if f.Excludes != "" {
-			L = append(L, "", "Never repeats `"+f.Excludes+"`. Checked.")
-		}
-		if f.Key != nil {
-			if rule := keyRule(f.Key); rule != "" {
-				L = append(L, "", "Each key "+rule+".")
-			}
-		}
-		L = append(append(L, fieldValues(f)...), "")
+		L = append(L, describe(name, f, " · "+req)...)
 	}
 	return L
+}
+
+// describe is one spec's section of the guide: its type, guidance and values. req
+// follows the name, such as " · required".
+func describe(name string, f *schema.Field, req string) []string {
+	L := []string{"**`" + name + "`**" + req + " · `" + valueType(f) + "`" + matches(f) + "  "}
+	if f.Guidance != "" {
+		L = append(L, f.Guidance)
+	} else {
+		L = append(L, "_No guidance written yet. Add `guidance:` to this field in the schema._")
+	}
+	if f.Excludes != "" {
+		L = append(L, "", "Never repeats `"+f.Excludes+"`. Checked.")
+	}
+	if f.Key != nil {
+		if rule := keyRule(f.Key); rule != "" {
+			L = append(L, "", "Each key "+rule+".")
+		}
+	}
+	return append(append(L, fieldValues(f)...), "")
+}
+
+// specs are the doctype's top-level specs with the name each goes by: its fields,
+// or the one `values:` spec.
+func (p *typePage) specs() (names []string, specs []*schema.Field) {
+	if p.t.Values != nil {
+		return []string{"<name>"}, []*schema.Field{p.t.Values}
+	}
+	for _, name := range p.names {
+		names, specs = append(names, name), append(specs, p.spec(name))
+	}
+	return names, specs
 }
 
 // fieldValues describes what a field holds: its nested keys, a map's values, the
@@ -206,8 +232,9 @@ func fieldValues(f *schema.Field) []string {
 // meanings is a table per field whose values have definitions.
 func (p *typePage) meanings() []string {
 	var L []string
-	for _, name := range p.names {
-		f := p.spec(name)
+	names, specs := p.specs()
+	for i, name := range names {
+		f := specs[i]
 		if len(f.Enum()) == 0 || !hasMeanings(f.Enum()) {
 			continue
 		}
@@ -234,8 +261,8 @@ func (p *typePage) addingAValue() []string {
 			" with its one line, in the same change that uses it. `" + p.s.Command("check") + "` fails otherwise.", ""}
 	// A vocabulary read with `from:` takes new values in its data file, not the schema.
 	seen := map[string]bool{}
-	for _, name := range p.names {
-		f := p.spec(name)
+	_, specs := p.specs()
+	for _, f := range specs {
 		v := p.s.Vocabularies[f.Vocabulary]
 		if v == nil || v.Source == nil || seen[f.Vocabulary] {
 			continue

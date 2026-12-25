@@ -31,12 +31,13 @@ type Type struct {
 	Files        string            `yaml:"files"`      // a path glob naming the YAML files of this doctype
 	Shape        string            `yaml:"shape"`      // a YAML file's top level: fields, map or list
 	Key          *Field            `yaml:"key"`        // `shape: map` only: what each top-level key must be
+	Values       *Field            `yaml:"values"`     // `shape: map` only: what each entry is, when it is not a field set
 	Fields       Ordered[*Field]   `yaml:"fields"`
 	Resolved     map[string]*Field `yaml:"-"` // own fields, then singletons, then traits
 }
 
 func (t *Type) UnmarshalYAML(n *yaml.Node) error {
-	if err := strict(n, "a type file", "type", "traits", "required", "optional", "required_when", "directory", "path", "slug_scope", "files", "shape", "key", "fields"); err != nil {
+	if err := strict(n, "a type file", "type", "traits", "required", "optional", "required_when", "directory", "path", "slug_scope", "files", "shape", "key", "values", "fields"); err != nil {
 		return err
 	}
 	type plain Type
@@ -123,6 +124,9 @@ func (s *Schema) loadType(file string) error {
 	}
 
 	if err := s.compose(t, rel); err != nil {
+		return err
+	}
+	if err := t.checkValues(rel); err != nil {
 		return err
 	}
 	s.Types[t.Doctype] = t
@@ -278,8 +282,8 @@ func (t *Type) checkPath(rel string) error {
 // checkFiles validates the keys that only a YAML doctype takes.
 func (s *Schema) checkFiles(t *Type, rel string) error {
 	if !t.IsYAML() {
-		if t.Shape != "" || t.Key != nil {
-			return errf("%s: `shape:` and `key:` go with `files:`; a markdown doctype's shape is its frontmatter.", rel)
+		if t.Shape != "" || t.Key != nil || t.Values != nil {
+			return errf("%s: `shape:`, `key:` and `values:` go with `files:`; a markdown doctype's shape is its frontmatter.", rel)
 		}
 		return nil
 	}
@@ -303,6 +307,47 @@ func (s *Schema) checkFiles(t *Type, rel string) error {
 		if err := s.bind(t.Key, rel); err != nil {
 			return err
 		}
+	}
+	if t.Values != nil {
+		if t.Shape != "map" {
+			return errf("%s: `values:` describes the entries of `shape: map`, and this type is `shape: %s`.", rel, t.Shape)
+		}
+		t.Values.Name = "values"
+		if err := s.bind(t.Values, rel); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkValues rejects `values:` beside anything that gives the doctype fields,
+// which an entry that is one value cannot carry.
+func (t *Type) checkValues(rel string) error {
+	if t.Values == nil {
+		return nil
+	}
+	var both []string
+	for _, k := range []struct {
+		key string
+		set bool
+	}{
+		{"traits", len(t.Traits) > 0},
+		{"required", len(t.Required) > 0},
+		{"optional", len(t.Optional) > 0},
+		{"required_when", len(t.RequiredWhen) > 0},
+		{"fields", len(t.Fields.Keys) > 0},
+	} {
+		if k.set {
+			both = append(both, "`"+k.key+":`")
+		}
+	}
+	// What is left can only come from a singleton's `applies_to`.
+	if len(both) == 0 && len(t.Resolved) > 0 {
+		both = append(both, "a field of singletons.yaml that applies to it")
+	}
+	if len(both) > 0 {
+		return errf("%s: `values:` makes each entry one value, so the type takes no fields, but it has %s. "+
+			"Drop `values:` if the entries are mappings of fields.", rel, strings.Join(both, ", "))
 	}
 	return nil
 }

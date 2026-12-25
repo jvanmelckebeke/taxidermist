@@ -18,7 +18,8 @@ const NoFilesMatch = "<yaml>"
 
 // yamlFile checks a YAML file against the one doctype whose `files:` glob matches
 // its path. The doctype's `shape:` says what its top level is: a field set, a map
-// of entries that each take the field set, or a list of such items.
+// of entries that each take the field set or the `values:` spec, or a list of items
+// that each take the field set.
 func (c *Checker) yamlFile(path string, raw []byte, r *Result, add adder) {
 	rel := c.rel(path)
 	types := c.S.TypesOf(rel)
@@ -63,6 +64,10 @@ func (c *Checker) yamlFile(path string, raw []byte, r *Result, add adder) {
 			if t.Key != nil {
 				c.element(k, k, t.Key, add)
 			}
+			if t.Values != nil {
+				c.value(k, top.Content[i+1], t.Values, add)
+				continue
+			}
 			c.entry(k, top.Content[i+1], t, skip, add)
 		}
 	case "list":
@@ -100,6 +105,17 @@ func kindName(n *yaml.Node) string {
 	var got any
 	_ = n.Decode(&got)
 	return "a " + value.TypeName(got)
+}
+
+// value checks one entry of a map doctype with `values:`, as a `value: map`
+// field checks each of its values.
+func (c *Checker) value(label string, n *yaml.Node, spec *schema.Field, add adder) {
+	var got any
+	if err := n.Decode(&got); err != nil {
+		add("parse", label, nil, firstLine(err.Error()))
+		return
+	}
+	c.field(label, got, spec, add)
 }
 
 // entry checks one mapping against the doctype's field set. label names it in a

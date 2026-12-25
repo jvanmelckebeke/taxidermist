@@ -285,3 +285,13 @@ func TestTheResultDoesNotDependOnDoctypeOrder(t *testing.T) {
 		}), "value <file>")
 	}
 }
+
+func TestAMapWithValuesChecksEachEntryAsOneValue(t *testing.T) {
+	owners := func(dir string) {
+		testutil.Write(t, dir, ".taxidermist/types/owner.yaml", "files: config/owners.yaml\nshape: map\n"+
+			"key: {pattern: '^[a-z]+$'}\nvalues: {value: str, vocabulary: team, guidance: g}\n")
+	}
+	expect(t, faults(t, "config/owners.yaml", "gate: platform\n", owners))
+	got := faults(t, "config/owners.yaml", "BAD: platform\ngate: ghosts\nlist: [platform]\nempty:\nnested: {a: b}\n", owners)
+	expect(t, got, "value BAD", "value gate", "type list", "type empty", "type nested")
+}

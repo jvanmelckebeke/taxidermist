@@ -93,5 +93,8 @@ func eachField(s *schema.Schema, visit func(where string, f *schema.Field)) {
 		for _, f := range t.Fields.Vals {
 			walk("types/"+t.Slug+".yaml "+f.Name, f)
 		}
+		if t.Values != nil {
+			walk("types/"+t.Slug+".yaml <values>", t.Values)
+		}
 	}
 }

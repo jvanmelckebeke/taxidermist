@@ -405,3 +405,19 @@ func TestADatedVocabularyPageHasADateColumn(t *testing.T) {
 		}
 	}
 }
+
+func TestAMapWithValuesShowsOneValuePerEntry(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	testutil.Write(t, dir, ".taxidermist/types/owner.yaml",
+		"files: config/owners.yaml\nshape: map\nvalues: {value: str, vocabulary: team, guidance: Who owns it.}\n")
+	s, err := schema.Load(filepath.Join(dir, ".taxidermist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := render(s, s.Types["owner"])
+	for _, want := range []string{"each a single value", "<name>: <", "## What to put in each entry", "Who owns it.", "## What the values mean"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q:\n%s", want, page)
+		}
+	}
+}
