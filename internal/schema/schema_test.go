@@ -60,6 +60,7 @@ func TestLoadErrors(t *testing.T) {
 		{"type values on a page doctype", "types/x.yaml", "values: {value: str}\n", "go with `files:`"},
 		{"type values and fields", "types/x.yaml", "files: config/x.yaml\nshape: map\nvalues: {value: str}\nrequired: [f]\nfields:\n  f: {value: str}\n", "but it has `required:`, `fields:`."},
 		{"type values and a singleton", "types/meeting.yaml", "files: config/x.yaml\nshape: map\nvalues: {value: str}\n", "singletons.yaml"},
+		{"type values with excludes", "types/x.yaml", "files: config/x.yaml\nshape: map\nvalues: {value: str, excludes: f}\n", "has `excludes:`"},
 		{"files outside the repo", "types/x.yaml", "files: ../x.yaml\n", "inside it"},
 		{"files with a directory", "types/x.yaml", "files: config/x.yaml\ndirectory: config\n", "`directory:` places markdown pages"},
 		{"bad pattern", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, pattern: '('}\n", "does not compile"},

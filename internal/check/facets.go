@@ -85,6 +85,10 @@ func (f *facets) tallyYAML(s *schema.Schema, path string) {
 	rel, _ := filepath.Rel(s.Base, path)
 	if types := s.TypesOf(filepath.ToSlash(rel)); len(types) == 1 {
 		dt, shape = types[0].Doctype, types[0].Shape
+		if types[0].Values != nil && top.Kind == yaml.MappingNode {
+			f.tallyValues(dt, top)
+			return
+		}
 	}
 	var maps []*yaml.Node
 	switch {
@@ -105,6 +109,19 @@ func (f *facets) tallyYAML(s *schema.Schema, path string) {
 			f.tally(dt, m)
 			f.entries[dt]++
 		}
+	}
+}
+
+// tallyValues counts each entry of a map doctype with `values:`. An entry has no
+// keys of its own, so its value is tallied under `<name>`.
+func (f *facets) tallyValues(dt string, top *yaml.Node) {
+	for i := 1; i < len(top.Content); i += 2 {
+		var v any
+		if top.Content[i].Decode(&v) != nil {
+			continue
+		}
+		f.tally(dt, &value.Mapping{Keys: []string{"<name>"}, Fields: map[string]any{"<name>": v}})
+		f.entries[dt]++
 	}
 }
 

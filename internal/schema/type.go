@@ -312,6 +312,9 @@ func (s *Schema) checkFiles(t *Type, rel string) error {
 		if t.Shape != "map" {
 			return errf("%s: `values:` describes the entries of `shape: map`, and this type is `shape: %s`.", rel, t.Shape)
 		}
+		if t.Values.Excludes != "" {
+			return errf("%s: `values:` has `excludes:`, but an entry is one value and has no other field to repeat.", rel)
+		}
 		t.Values.Name = "values"
 		if err := s.bind(t.Values, rel); err != nil {
 			return err
