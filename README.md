@@ -332,8 +332,8 @@ at all. Markdown keeps choosing its doctype with `type:`.
 - `fields`, the default: the top-level mapping is the field set, checked as a
   frontmatter block is.
 - `map`: every top-level key names an entry, and every entry is checked against the
-  field set. `key:` checks the names, with `pattern:`, `vocabulary:`,
-  `definitions:` or `reference:`.
+  field set, or against `values:`. `key:` checks the names, with `pattern:`,
+  `vocabulary:`, `definitions:` or `reference:`.
 - `list`: every item is checked against the field set.
 
 ```yaml
@@ -350,6 +350,22 @@ fields:
     guidance: What the team is for, in one line.
 ```
 
+Give a `map` type a field set when each entry is a mapping of named fields. Give it
+`values:` when each entry is one thing of one kind, such as `name: value`. `values:`
+takes what a `value: map` field's `values:` takes, and a type that has it can't also
+have `traits:`, `required:`, `optional:`, `required_when:`, `fields:` or a singleton
+that applies to it.
+
+```yaml
+# .taxidermist/types/owner.yaml
+files: config/owners.yaml
+shape: map
+values:
+  value: str
+  pattern: '^[a-z]+$'
+  guidance: Who owns the service the key names.
+```
+
 A fault names the path down to the key: `platform.archvied` for a key inside an
 entry, `[2].team` for one inside a list item, `labels.WIP` inside a map field, and
 `<file>` for the whole file. [`example/config/`](example/config/) has one file per
@@ -357,7 +373,7 @@ shape.
 
 The format page for a YAML doctype is titled with its `files:` glob. Its "Copy
 this" block is a whole file for `shape: fields`, one entry under a `<name>`
-placeholder for `shape: map`, and one item for `shape: list`, with no `---` fences.
+placeholder for `shape: map` (`<name>: <value>` with `values:`), and one item for `shape: list`, with no `---` fences.
 
 A vocabulary can take its values from a mapping in a governed data file, so the
 file stays the one place they are declared:

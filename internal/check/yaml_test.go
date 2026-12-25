@@ -285,3 +285,29 @@ func TestTheResultDoesNotDependOnDoctypeOrder(t *testing.T) {
 		}), "value <file>")
 	}
 }
+
+func TestAMapWithValuesChecksEachEntryAsOneValue(t *testing.T) {
+	owners := func(dir string) {
+		testutil.Write(t, dir, ".taxidermist/types/owner.yaml", "files: config/owners.yaml\nshape: map\n"+
+			"key: {pattern: '^[a-z]+$'}\nvalues: {value: str, vocabulary: team, guidance: g}\n")
+	}
+	expect(t, faults(t, "config/owners.yaml", "gate: platform\n", owners))
+	got := faults(t, "config/owners.yaml", "BAD: platform\ngate: ghosts\nlist: [platform]\nempty:\nnested: {a: b}\n", owners)
+	expect(t, got, "value BAD", "value gate", "type list", "type empty", "type nested")
+}
+
+func TestFacetsCountTheEntriesOfAMapWithValues(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	testutil.Write(t, dir, ".taxidermist/types/owner.yaml", "files: config/owners.yaml\nshape: map\nvalues: {value: str}\n")
+	testutil.Write(t, dir, "config/owners.yaml", "gate: platform\nrelay: platform\nboard: ops\n")
+	s, err := schema.Load(filepath.Join(dir, ".taxidermist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _ := Files(s, nil)
+	var b strings.Builder
+	Facets(&b, s, files)
+	if want := "\nowner  (3 entries)\n    <name>: 3/3  platform(2), ops(1)\n"; !strings.Contains(b.String(), want) {
+		t.Errorf("facets lacks %q:\n%s", want, b.String())
+	}
+}
