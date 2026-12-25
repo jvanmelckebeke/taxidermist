@@ -59,12 +59,12 @@ func (c *Checker) yamlFile(path string, raw []byte, r *Result, add adder) {
 		if !c.kindIs(top, yaml.MappingNode, "a mapping of entries (`shape: map`)", add) {
 			return
 		}
-		// Walking the node keeps both of two equal keys, which every decoder rejects.
+		// Walking the node skips the repeated-key check yaml.v3 does when it decodes.
 		lines := map[string]int{}
 		for i := 0; i+1 < len(top.Content); i += 2 {
 			k := top.Content[i].Value
 			if line, ok := lines[k]; ok {
-				add("parse", k, nil, "the key is already defined on line "+strconv.Itoa(line)+", so every reader of the file fails")
+				add("parse", k, nil, "the key is already defined on line "+strconv.Itoa(line)+", so a reader either fails or drops one of the two entries")
 			}
 			lines[k] = top.Content[i].Line
 			if t.Key != nil {
