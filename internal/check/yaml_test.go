@@ -311,3 +311,7 @@ func TestFacetsCountTheEntriesOfAMapWithValues(t *testing.T) {
 		t.Errorf("facets lacks %q:\n%s", want, b.String())
 	}
 }
+
+func TestARepeatedEntryNameInAMapFileIsAFault(t *testing.T) {
+	expect(t, faults(t, "config/teams.yaml", goodTeams+goodTeams), "parse platform")
+}
