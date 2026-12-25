@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -317,5 +318,37 @@ func TestTheTaxonomyDirectoryIsNeverWalked(t *testing.T) {
 	}
 	if r := New(s).Run(files); r.Governed() != 10 {
 		t.Errorf("governed = %d, want the 10 content files", r.Governed())
+	}
+}
+
+func TestAUnionChecksTheSchemaOfAMapping(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	p := filepath.Join(dir, ".taxidermist", "types", "note.yaml")
+	b, _ := os.ReadFile(p)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "value: object", "value: str|object", 1)), 0o644)
+	s, err := schema.Load(filepath.Join(dir, ".taxidermist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for review, want := range map[string][]string{
+		"review: later\n":           nil,
+		"review:\n  open: true\n":   nil,
+		"review:\n  open: maybe\n":  {"type review.open"},
+		"review:\n  mood: good\n":   {"shape review.mood"},
+		"review:\n  - open: true\n": {"type review"},
+	} {
+		page := testutil.Write(t, dir, "notes/x.md", strings.Replace(goodNote, "date: 2026-07-01\n", "date: 2026-07-01\n"+review, 1))
+		var got []string
+		for _, f := range New(s).Run([]string{page}).Faults {
+			got = append(got, f.Kind+" "+f.Field)
+		}
+		for _, w := range want {
+			if !slices.Contains(got, w) {
+				t.Errorf("%q: faults = %q, want %q", review, got, w)
+			}
+		}
+		if want == nil && len(got) > 0 {
+			t.Errorf("%q: faults = %q, want none", review, got)
+		}
 	}
 }

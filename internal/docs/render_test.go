@@ -421,3 +421,24 @@ func TestAMapWithValuesShowsOneValuePerEntry(t *testing.T) {
 		}
 	}
 }
+
+func TestAUnionWithObjectRendersItsNestedKeys(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	tax := filepath.Join(dir, ".taxidermist")
+	p := filepath.Join(tax, "types", "note.yaml")
+	b, _ := os.ReadFile(p)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "value: object", "value: str|object", 1)), 0o644)
+	s, err := schema.Load(tax)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pages, err := Pages(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"review:   # optional\n  open:", "- `open` · "} {
+		if !strings.Contains(pages["note"], want) {
+			t.Errorf("note page lacks %q:\n%s", want, pages["note"])
+		}
+	}
+}
