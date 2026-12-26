@@ -20,7 +20,7 @@ func (s *Schema) loadTraits() error {
 	var traits struct {
 		Traits Ordered[Ordered[*Field]] `yaml:"traits"`
 	}
-	if err := read(s.Dir, "traits.yaml", &traits); err != nil {
+	if err := readStrict(s.Dir, "traits.yaml", &traits, "traits"); err != nil {
 		return err
 	}
 	for i, name := range traits.Traits.Keys {
@@ -44,7 +44,7 @@ func (s *Schema) loadSingletons() error {
 	var singles struct {
 		Fields Ordered[*Field] `yaml:"fields"`
 	}
-	if err := read(s.Dir, "singletons.yaml", &singles); err != nil {
+	if err := readStrict(s.Dir, "singletons.yaml", &singles, "fields"); err != nil {
 		return err
 	}
 	for i, name := range singles.Fields.Keys {

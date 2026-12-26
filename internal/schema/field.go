@@ -3,6 +3,7 @@ package schema
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -169,6 +170,14 @@ func (f *Field) Matches(text string) bool {
 
 // bind resolves a field's allowed values, for it and every nested key.
 func (s *Schema) bind(f *Field, where string) error {
+	if f.Value != "" {
+		for _, alt := range strings.Split(f.Value, "|") {
+			if !slices.Contains(value.Types, strings.TrimSpace(alt)) {
+				return errf("%s: field `%s` has `value: %s`; it takes %s, alone or joined with `|`.",
+					where, f.Name, f.Value, strings.Join(value.Types, ", "))
+			}
+		}
+	}
 	if f.Pattern != "" {
 		re, err := regexp.Compile(f.Pattern)
 		if err != nil {

@@ -30,7 +30,8 @@ func TestLoadErrors(t *testing.T) {
 		{"unknown vocabulary", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, vocabulary: nope}\n", "vocabularies/nope.yaml does not exist"},
 		{"definitions and vocabulary", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, vocabulary: topic, definitions: {a: b}}\n", "both `definitions:` and `vocabulary:`"},
 		{"bad ungoverned", ".taxidermist.yaml", "roots: [notes]\nungoverned: ignore\n", "takes `error` or `report`"},
-		{"vocabulary without definitions", "vocabularies/v.yaml", "values: [a]\n", "no `definitions:` mapping"},
+		{"vocabulary without definitions", "vocabularies/v.yaml", "requires_date: false\n", "no `definitions:` mapping"},
+		{"typo in a vocabulary", "vocabularies/v.yaml", "values: [a]\n", "unknown key `values`"},
 		{"unparseable", "traits.yaml", "traits: [\n", "traits.yaml"},
 		{"typo in a field spec", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, defintions: {a: b}}\n", "unknown key `defintions`"},
 		{"typo in a type file", "types/x.yaml", "requried: [type]\n", "unknown key `requried`"},
@@ -250,5 +251,30 @@ func TestRequiresDateVocabulary(t *testing.T) {
 	v := s.Vocabularies["v"]
 	if !v.RequiresDate || len(v.Defs) != 2 || v.Defs[0].Date != "2026-11-26" || v.Defs[1].Date != "2026-01-02" {
 		t.Errorf("vocabulary v = %+v", v)
+	}
+}
+
+func TestATypoInABundleFileFailsTheLoad(t *testing.T) {
+	for rel, body := range map[string]string{
+		"traits.yaml":             "trait: {}\n",
+		"singletons.yaml":         "field: {}\n",
+		"exempt.yaml":             "exempt:\n- paths: a/**\n  omits: [topic]\n",
+		"vocabularies/topic.yaml": "definitions: {a: b}\nrequire_date: true\n",
+		"types/x.yaml":            "fields:\n  a:\n    value: str|strng\n",
+		"../.taxidermist.yaml":    "",
+	} {
+		dir := testutil.CopyExample(t)
+		tax := filepath.Join(dir, ".taxidermist")
+		if body == "" {
+			// The old layout: the config is scope.yaml inside the folder.
+			if err := os.Remove(filepath.Join(dir, ".taxidermist.yaml")); err != nil {
+				t.Fatal(err)
+			}
+			rel, body = "scope.yaml", "roots: [notes]\nexempt: []\n"
+		}
+		testutil.Write(t, tax, rel, body)
+		if _, err := schema.Load(tax); err == nil {
+			t.Errorf("%s: loaded", rel)
+		}
 	}
 }

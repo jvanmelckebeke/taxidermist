@@ -20,6 +20,9 @@ func AsMap(v any) (map[string]any, bool) {
 	return nil, false
 }
 
+// Types are the names a `value:` spec takes, alone or in an `a|b` union.
+var Types = []string{"str", "list", "bool", "object", "map", "date", "int", "float"}
+
 // Allows is true when a `value:` spec, possibly an `a|b` union, names the type.
 func Allows(spec, name string) bool {
 	for _, alt := range strings.Split(spec, "|") {

@@ -263,6 +263,24 @@ func GlobRoot(glob string) (root, rest string) {
 	return glob, ""
 }
 
+// readStrict is read for a file whose top level takes only these keys.
+func readStrict(dir, rel string, out any, keys ...string) error {
+	var doc yaml.Node
+	if err := read(dir, rel, &doc); err != nil {
+		return err
+	}
+	if len(doc.Content) == 0 || doc.Content[0].ShortTag() == "!!null" {
+		return nil
+	}
+	if err := strict(doc.Content[0], "the file", keys...); err != nil {
+		return errf("%s: %v", rel, err)
+	}
+	if err := doc.Decode(out); err != nil {
+		return errf("%s: %v", rel, err)
+	}
+	return nil
+}
+
 // read decodes one schema file. A missing file is empty.
 func read(dir, rel string, out any) error {
 	raw, err := os.ReadFile(filepath.Join(dir, rel))
