@@ -313,21 +313,19 @@ func TestDocsCheckWithNoFolderIsNotAFault(t *testing.T) {
 	}
 }
 
-func TestTheOldLayoutStillWorksAndSaysSo(t *testing.T) {
+func TestAFolderWithOnlyAScopeYAMLSaysToMoveIt(t *testing.T) {
 	dir := testutil.CopyExample(t)
-	cfg := filepath.Join(dir, ".taxidermist.yaml")
-	b, _ := os.ReadFile(cfg)
-	old := strings.Replace(strings.Replace(string(b), "taxonomy: .taxidermist\n", "", 1), "docs: .taxidermist/format\n", "", 1)
-	_ = os.Remove(cfg)
-	testutil.Write(t, dir, ".taxidermist/scope.yaml", old)
-	t.Chdir(dir)
-	if err := os.Rename(".taxidermist", "taxonomy"); err != nil {
+	if err := os.Remove(filepath.Join(dir, ".taxidermist.yaml")); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"check"}, {"check", "--taxonomy", "taxonomy"}} {
-		code, out, errs := run(t, args...)
-		if code != 0 || !strings.Contains(errs, "taxonomy/scope.yaml is the old layout; see the README's Config file section") {
-			t.Errorf("%v: exit %d\n%s%s", args, code, out, errs)
+	testutil.Write(t, dir, "taxonomy/scope.yaml", "roots: [notes]\n")
+	t.Chdir(dir)
+	for _, args := range [][]string{
+		{"check"}, {"lint"}, {"docs"}, {"docs", "--check"}, {"hook"}, {"check", "--taxonomy", "taxonomy"},
+	} {
+		code, _, errs := run(t, args...)
+		if code != 2 || !strings.Contains(errs, "Move it to .taxidermist.yaml and add `taxonomy: taxonomy` to it") {
+			t.Errorf("%v: exit %d\n%s", args, code, errs)
 		}
 	}
 }

@@ -211,7 +211,7 @@ func TestYAMLPagesNameTheFilesAndCopyAWholeFileEntryOrItem(t *testing.T) {
 	for page, want := range map[string]string{
 		"site":      "# Format of `config/site.yaml`\n",
 		"team":      "```yaml\n<name>:\n  purpose: <str>\n  lead: <str>\n  topics: [<garden | hiring | house | infra>]   # optional\n```\n",
-		"rota-week": "```yaml\n- week: <str>\n  team: <str>\n  person: <str>\n```\n",
+		"rota-week": "```yaml\n- week: <str>\n  team: <hiring-panel | platform>\n  person: <str>\n```\n",
 	} {
 		if !strings.Contains(pages[page], want) {
 			t.Errorf("%s.md lacks %q:\n%s", page, want, pages[page])
@@ -225,7 +225,7 @@ func TestYAMLPagesNameTheFilesAndCopyAWholeFileEntryOrItem(t *testing.T) {
 			"Shared vocabulary [`team`](vocabularies/team.md), read from [`config/teams.yaml`](../../config/teams.yaml).",
 			"| `platform` | Keeps the servers and the build running. |"},
 		"team":               {"One entry per top-level key, each with the fields below. The key matches `^[a-z][a-z-]*$`."},
-		"rota-week":          {"Values: any top-level key of [`config/teams.yaml`](../../config/teams.yaml)."},
+		"rota-week":          {"Values: `hiring-panel` · `platform`, defined below."},
 		"vocabularies/team":  {"# Vocabulary `team`", "Read from [`config/teams.yaml`](../../../config/teams.yaml): its top-level keys, each meaning its entry's `purpose:`."},
 		"vocabularies/topic": {"Defined in [../../vocabularies/topic.yaml](../../vocabularies/topic.yaml).", "| `garden` | home | Anything that grows. |  |"},
 		"README":             {"- [`config/teams.yaml`](team.md)", "- [`topic`](vocabularies/topic.md)"},
@@ -342,25 +342,14 @@ func TestMembersRenderOnTheFormatPage(t *testing.T) {
 	}
 }
 
-func TestNestedDefinitionsRenderEveryLayer(t *testing.T) {
+func TestANestedMapsKeyGuidanceFollowsItsRule(t *testing.T) {
 	dir := testutil.CopyExample(t)
 	tax := filepath.Join(dir, ".taxidermist")
-	p := filepath.Join(tax, "types", "note.yaml")
-	b, _ := os.ReadFile(p)
-	if !strings.Contains(string(b), "fields:\n") {
-		t.Fatal("note.yaml has no fields:")
-	}
-	b = []byte(strings.Replace(string(b), "optional:\n- tags\n", "optional:\n- tags\n- kind\n", 1))
-	_ = os.WriteFile(p, append(b, []byte(`  kind:
-    value: str
-    leaf_only: true
-    definitions:
-      books:
-        means: Printed or e-books
-        children:
-          fiction: {means: Invented stories, children: {thriller: Suspense-driven plots}}
-      movies: Feature films
-`)...), 0o644)
+	testutil.Write(t, tax, "types/site.yaml", "files: config/site.yaml\nrequired: [labels, groups]\nfields:\n"+
+		"  labels:\n    value: map\n    key: {pattern: '^x', guidance: Top keys.}\n    values: {value: str}\n"+
+		"  groups:\n    value: map\n    schema:\n      sub:\n        value: map\n"+
+		"        key: {pattern: '^y', guidance: Deep keys.}\n        values: {value: str}\n"+
+		"      bare:\n        value: map\n        key: {guidance: Only guidance.}\n        values: {value: str}\n")
 	s, err := schema.Load(tax)
 	if err != nil {
 		t.Fatal(err)
@@ -370,12 +359,12 @@ func TestNestedDefinitionsRenderEveryLayer(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"Values: `books::fiction::thriller` \u00b7 `movies`",
-		"| `books` | Printed or e-books (a layer, not a value by itself) |",
-		"| `books::fiction::thriller` | Suspense-driven plots |",
+		"Each key matches `^x`. Top keys.",
+		"Each key matches `^y`. Deep keys.",
+		": Only guidance.",
 	} {
-		if !strings.Contains(pages["note"], want) {
-			t.Errorf("note.md lacks %q", want)
+		if !strings.Contains(pages["site"], want) {
+			t.Errorf("site.md lacks %q:\n%s", want, pages["site"])
 		}
 	}
 }

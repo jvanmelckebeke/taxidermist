@@ -50,11 +50,7 @@ func valuesTable(enum []schema.Def, groups bool) []string {
 		if dated {
 			row += " " + d.Date + " |"
 		}
-		means := cell(d.Means)
-		if d.Layer {
-			means += " (a layer, not a value by itself)"
-		}
-		row += " " + means + " |"
+		row += " " + cell(d.Means) + " |"
 		if nots {
 			row += " " + cell(d.Not) + " |"
 		}

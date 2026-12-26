@@ -55,7 +55,6 @@ type Def struct {
 	Means string
 	Not   string // what the value is not for, where a neighbour is easy to confuse with it
 	Group string // the vocabulary group it sits under, if any
-	Layer bool   // a layer of a `children:` tree that is not a value by itself
 	Date  string // the ISO anchor date of a vocabulary definition, when its vocabulary has `requires_date:`
 }
 
@@ -65,17 +64,6 @@ type Values struct {
 	Defs       []Def
 }
 
-// Selectable is Defs without the layers that are not values by themselves.
-func (v *Values) Selectable() []Def {
-	var out []Def
-	for _, d := range v.Defs {
-		if !d.Layer {
-			out = append(out, d)
-		}
-	}
-	return out
-}
-
 // Form is what a reference's path names, and so where its values come from.
 type Form int
 
@@ -83,7 +71,6 @@ const (
 	Pages   Form = iota // the slugs of the pages under a directory, recursively
 	Folders             // `<dir>/*`: the folders directly under dir that hold an index.md
 	Files               // a YAML glob: each matched file's path below the glob's root
-	Keys                // one YAML file: its top-level keys
 )
 
 // Reference is a value that must name something in the repo.

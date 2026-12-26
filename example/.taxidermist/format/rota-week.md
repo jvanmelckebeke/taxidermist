@@ -8,7 +8,7 @@ A list, one item per entry, each with the fields below.
 
 ```yaml
 - week: <str>
-  team: <str>
+  team: <hiring-panel | platform>
   person: <str>
 ```
 
@@ -20,13 +20,26 @@ The ISO week, as `2026-W27`.
 **`team`** · required · `str`  
 The team on call that week.
 
-Values: any top-level key of [`config/teams.yaml`](../../config/teams.yaml). Checked, so a name that is not one is a fault.
+Values: `hiring-panel` · `platform`, defined below.
 
 **`person`** · required · `str`  
 The person page slug of whoever answers.
 
 Values: any page under [`people/`](../../people/), by its filename without `.md`. Checked, so a name that resolves to no page is a fault.
 
+## What the values mean
+
+### `team`
+
+Shared vocabulary [`team`](vocabularies/team.md), read from [`config/teams.yaml`](../../config/teams.yaml).
+
+| value | means |
+|---|---|
+| `hiring-panel` | Runs interviews and decides on offers. |
+| `platform` | Keeps the servers and the build running. |
+
 ## Adding a value
 
 A field's `definitions` keys **are** its allowed values, so a value cannot exist until someone writes down what it means. Prefer an existing one, because a near-synonym fragments every filter. If nothing fits, add it to the right file under [.taxidermist/](../README.md) with its one line, in the same change that uses it. `taxidermist check` fails otherwise.
+
+The values of [`team`](vocabularies/team.md) are the keys of [`config/teams.yaml`](../../config/teams.yaml), so a new one is added there, with its `purpose:`, not under [.taxidermist/](../README.md).

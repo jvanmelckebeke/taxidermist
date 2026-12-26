@@ -31,7 +31,7 @@ func selectable(rules *spec.Scalar) []string {
 	if rules.Values == nil {
 		return nil
 	}
-	return schema.SortedKeys(rules.Values.Selectable())
+	return schema.SortedKeys(rules.Values.Defs)
 }
 
 // mapParts splits a map's values into the keys of a `schema:`, or the one spec of a
@@ -149,8 +149,8 @@ func subKey(name string, k *spec.Spec, req, excludes string) []string {
 		extra = append(extra, excludesLine(excludes))
 	}
 	if k.Map != nil && k.Map.Key != nil {
-		if rule := keyRule(k.Map.Key); rule != "" {
-			extra = append(extra, "Each key "+rule+".")
+		if line := eachKey(k.Map.Key); line != "" {
+			extra = append(extra, line)
 		}
 	}
 	if len(extra) > 0 {
@@ -164,9 +164,6 @@ func subKey(name string, k *spec.Spec, req, excludes string) []string {
 	if rules.Values != nil {
 		for _, d := range rules.Values.Defs {
 			line := "  - `" + d.Key + "`: " + d.Means
-			if d.Layer {
-				line += " (a layer, not a value by itself)"
-			}
 			if d.Not != "" {
 				line += " Not for: " + d.Not
 			}
@@ -174,6 +171,18 @@ func subKey(name string, k *spec.Spec, req, excludes string) []string {
 		}
 	}
 	return append(out, indent(nested(k))...)
+}
+
+// eachKey is what a nested map says about its keys: the rule, then the `key:`'s guidance.
+func eachKey(k *spec.Spec) string {
+	var parts []string
+	if rule := keyRule(k); rule != "" {
+		parts = append(parts, "Each key "+rule+".")
+	}
+	if k.Guidance != "" {
+		parts = append(parts, k.Guidance)
+	}
+	return strings.Join(parts, " ")
 }
 
 func indent(lines []string) []string {

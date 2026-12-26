@@ -69,7 +69,7 @@ func (w walker) scalar(label string, v any, rules *spec.Scalar) {
 		return
 	}
 	if rules.Values != nil {
-		if allowed := rules.Values.Selectable(); !member(v, allowed) {
+		if allowed := rules.Values.Defs; !member(v, allowed) {
 			w.add("value", label, v, "allowed: "+strings.Join(schema.SortedKeys(allowed), " · "))
 		}
 	}

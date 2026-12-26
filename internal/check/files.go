@@ -96,7 +96,7 @@ func Governed(s *schema.Schema, path string) (string, error) {
 		return "", fmt.Errorf("taxidermist: %s is a YAML file, and no doctype in types/ has `files:`", path)
 	}
 	if !candidate(s, p) || !under(p, roots) {
-		return "", fmt.Errorf("taxidermist: %s is not a markdown or YAML file under a root %s governs", path, s.ConfigFile)
+		return "", fmt.Errorf("taxidermist: %s is not a markdown or YAML file under a root %s governs", path, schema.ConfigName)
 	}
 	return p, nil
 }
@@ -105,7 +105,7 @@ func Governed(s *schema.Schema, path string) (string, error) {
 // governs YAML. Nothing in the taxonomy directory is a candidate; it describes the
 // schema. Nor is the docs folder, whose pages are generated and carry fill-in templates.
 func candidate(s *schema.Schema, p string) bool {
-	if p == filepath.Join(s.Base, s.ConfigFile) || under(p, []string{s.Dir, s.DocsDir}) {
+	if p == filepath.Join(s.Base, schema.ConfigName) || under(p, []string{s.Dir, s.DocsDir}) {
 		return false
 	}
 	return strings.HasSuffix(p, ".md") || (schema.IsYAMLPath(p) && s.HasYAML())

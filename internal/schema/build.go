@@ -162,11 +162,10 @@ func scalarRules(f *field) *spec.Scalar {
 }
 
 func form(ref string) spec.Form {
+	// bind has refused a reference to one YAML file.
 	switch {
 	case IsYAMLGlob(ref):
 		return spec.Files
-	case IsYAMLPath(ref):
-		return spec.Keys
 	case strings.HasSuffix(ref, "/*"):
 		return spec.Folders
 	}

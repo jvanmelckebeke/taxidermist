@@ -89,19 +89,12 @@ func TestAMapFieldWithASchemaChecksEachValuesKeys(t *testing.T) {
 		"missing topics.a.meaning", "shape topics.a.meening", "shape topics.b")
 }
 
-func TestAReferenceToAYAMLFileTakesItsTopLevelKeys(t *testing.T) {
-	got := checked(t, "config/rota.yaml", "- {week: 2026-W27, team: ghosts, person: bob}\n")
-	if len(got) != 1 || !strings.Contains(got[0].Why, "config/teams.yaml, which has 2 keys") {
-		t.Errorf("faults = %+v", got)
-	}
-}
-
 // globRef points rota's team field at one file per repo, repos/<org>/<name>.yaml.
 func globRef(t *testing.T) func(dir string) {
 	return func(dir string) {
 		p := filepath.Join(dir, ".taxidermist", "types", "rota-week.yaml")
 		b, _ := os.ReadFile(p)
-		b = []byte(strings.Replace(string(b), "reference: config/teams.yaml", "reference: repos/*/*.yaml", 1))
+		b = []byte(strings.Replace(string(b), "vocabulary: team", "reference: repos/*/*.yaml", 1))
 		if err := os.WriteFile(p, b, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -202,6 +195,9 @@ func noTeamVocabulary(dir string) {
 	_ = os.Remove(filepath.Join(dir, ".taxidermist", "vocabularies", "team.yaml"))
 	p := filepath.Join(dir, ".taxidermist", "types", "site.yaml")
 	b, _ := os.ReadFile(p)
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "    vocabulary: team\n", "", 1)), 0o644)
+	p = filepath.Join(dir, ".taxidermist", "types", "rota-week.yaml")
+	b, _ = os.ReadFile(p)
 	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "    vocabulary: team\n", "", 1)), 0o644)
 }
 

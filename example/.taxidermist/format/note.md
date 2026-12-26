@@ -66,7 +66,7 @@ Who reviewed it, as a person (`alice`) or as the skill they reviewed it for (`al
 Values: any page under [`people/`](../../people/) whose `type:` is `person`, by its filename without `.md`. `<name>::<member>` also works, where `<member>` is listed under `skills` in that page's frontmatter. Checked, so a name that resolves to no page, or to a page of another type, or a member the page does not list, is a fault.
 
 **`source`** · optional · `str`  
-Where the note came from, as a path through the layers below. A path may stop at any layer.
+Where the note came from, as a path with its parts joined by `::`.
 
 Values: `books` · `books::fiction` · `books::fiction::horror` · `books::fiction::thriller` · `books::nonfiction` · `movies`, defined below.
 

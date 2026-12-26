@@ -24,7 +24,7 @@ version `v<x.y.z>` of package `claude-tools/taxidermist`. It holds `taxidermist`
 linux/amd64 binary, and `SHA256SUMS`. Anyone can read both without a token:
 
 ```sh
-base=https://gitea.wstation.jarivm.be/api/packages/claude-tools/generic/taxidermist/v0.17.1
+base=https://gitea.wstation.jarivm.be/api/packages/claude-tools/generic/taxidermist/v1.0.0
 curl -fsSLO "$base/taxidermist" -O "$base/SHA256SUMS"
 sha256sum -c --ignore-missing SHA256SUMS
 chmod +x taxidermist
@@ -35,30 +35,6 @@ A PR can be labelled to release nothing. Its merge makes no tag and so no `v<x.y
 Each `v*` tag publishes a GitHub release with
 `taxidermist_<version>_<os>_<arch>.tar.gz` for linux/amd64, linux/arm64 and
 darwin/arm64, the binary at the archive root, and a `checksums.txt` of sha256 sums.
-
-### In CI
-
-The repo is also a GitHub Actions action. It downloads the release for the
-runner's OS and architecture, checks it against `checksums.txt`, and puts
-`taxidermist` on PATH for the job's later steps. It runs nothing itself. The ref
-you call it at picks the release, so the action and the binary move together:
-
-```yaml
-- uses: jvanmelckebeke/taxidermist@v0.9.0
-- run: taxidermist check
-```
-
-Gitea Actions resolves a bare `owner/repo` against its own default actions
-host, so give it the full URL:
-
-```yaml
-- uses: https://github.com/jvanmelckebeke/taxidermist@v0.9.0
-```
-
-`with: {version: v0.8.2}` installs a different release than the ref. A branch,
-a commit or `uses: ./` names no release, and the action fails unless `version`
-is set. Windows and Intel macOS runners fail too, because no release ships
-those builds.
 
 ## The schema
 
@@ -111,26 +87,12 @@ The config sits beside the schema folder, not necessarily at the repo root. A sc
 shipped inside a Python package puts its config in the package, next to the schema folder,
 and the caller passes `--taxonomy`.
 
-Taxidermist finds the config in one of three ways:
+Taxidermist finds the config in one of two ways:
 
 1. `--taxonomy DIR`: the config is `.taxidermist.yaml` in DIR's parent. When that config sets `taxonomy:`, it
    must name DIR, and it must be a folder directly beside the config.
 2. No flag: the config is `.taxidermist.yaml` in the working directory, and its
    `taxonomy:` names the schema folder.
-3. No flag and no `.taxidermist.yaml`: `taxonomy/` is the schema folder when it holds a
-   `scope.yaml`.
-
-The old layout keeps a `scope.yaml` inside the schema folder. It still loads, from 1 and
-3, until 1.0, and taxidermist prints `taxonomy/scope.yaml is the old layout; see the
-README's Config file section` on stderr. Having both `.taxidermist.yaml` and
-`scope.yaml` is a schema error, since it means a half-done move.
-
-To move a repo: `git mv taxonomy .taxidermist`, then
-`git mv .taxidermist/scope.yaml .taxidermist.yaml`. Paths in the config do not change,
-because it resolved them against the schema folder's parent before and resolves them
-against its own folder now. Then rewrite references to `taxonomy/format/` and any
-`--taxonomy taxonomy` in wrappers and tests.
-
 A document's `type:` selects its schema. A type file declares that doctype's
 `required` and `optional` fields; a key in neither list is a fault. It can also
 compose `traits`, add `required_when` conditions and define its own `fields`. The
@@ -167,15 +129,14 @@ A field is described by these keys:
 | key | means |
 |---|---|
 | `value` | `str`, `date`, `bool`, `int`, `float`, `list`, `object`, `map`, or an `a\|b` union. `float` accepts ints. Any other name fails the load |
-| `definitions` | value → its meaning. The keys are the allowed values; there is no second list. A definition written as a mapping can add `children:`, a nested `definitions` block, one layer down. A value is then a path joined with `::`, such as `books::fiction::thriller`, to any depth; every layer has its own `means:` and `not:`, and the generated page lists every path. A key cannot contain `::`. Vocabularies do not take `children:` |
-| `leaf_only` | with nested `children:` in `definitions:`, `true` makes only a path to a leaf a value, so `books::fiction` fails when `thriller` and `horror` sit under it. The default is `false`: a path may stop at any layer. A node's own `leaf_only:` overrides the field's for that node. It fails in `lint` on a field or node that has no `children:` |
+| `definitions` | value → its meaning. The keys are the allowed values; there is no second list. A key may hold `::`, to spell a path such as `books::fiction`, which is one value like any other |
 | `vocabulary` | the name of a file in `vocabularies/` whose definitions are the allowed values |
-| `reference` | a directory whose page slugs, searched recursively, are the allowed values, so the list grows by adding a page. `reference: stories/*` takes the names of the folders directly under `stories/` that hold an `index.md` instead; the pages inside them are not values. `reference: gitea/repos.yaml`, a YAML file, takes that file's top-level keys. `reference: repos/*/*.yaml`, a YAML glob (a `.yaml`/`.yml` path with a `*`, `?` or `[` in it), takes one value per matched file: its path below the directory before the first wildcard, extension removed, so `repos/bus/key-proxy.yaml` gives `bus/key-proxy`. `*` stays inside one path segment, there is no `**`, and the form never collides with `<dir>/*`, which ends in `/*` rather than an extension |
+| `reference` | a directory whose page slugs, searched recursively, are the allowed values, so the list grows by adding a page. `reference: stories/*` takes the names of the folders directly under `stories/` that hold an `index.md` instead; the pages inside them are not values. `reference: repos/*/*.yaml`, a YAML glob (a `.yaml`/`.yml` path with a `*`, `?` or `[` in it), takes one value per matched file: its path below the directory before the first wildcard, extension removed, so `repos/bus/key-proxy.yaml` gives `bus/key-proxy`. `*` stays inside one path segment, there is no `**`, and the form never collides with `<dir>/*`, which ends in `/*` rather than an extension. A `reference:` takes no `definitions:` or `vocabulary:` beside it. For the keys of one YAML file, use a vocabulary with `from:` |
 | `reference_type` | with a `reference:` to pages, the `type:` a page must declare to count. `reference: people` with `reference_type: person` takes `alice` but not `alice.work`, a `profile` page in the same folder. Every item of a list is checked; for `<dir>/*` the folder's `index.md` gives the type |
-| `members` | with a `reference:` to pages, a list field of the referenced page. A value `<slug>::<member>` is then valid when `<slug>` resolves as it does without `members:` and the page lists `<member>` under that field in its frontmatter. A bare `<slug>` stays valid. The separator is `::` and is not configurable; the value splits at its first `::`, unless the whole value is itself a page slug. A `pattern:` applies to the whole `slug::member` text. An unknown member fails naming the page and the members it lists, and a page without the field lists none. It works with the recursive form, with `<dir>/*` (the field is read from the folder's `index.md`) and with `reference_type` (the type is checked first, and only pages of that type supply members). Pages sharing a slug each supply members. `members:` without a `reference:`, or on a `reference:` to a YAML file, which has no frontmatter, fails in `lint`. Without `members:` a value holding `::` is an unknown slug |
+| `members` | with a `reference:` to pages, a list field of the referenced page. A value `<slug>::<member>` is then valid when `<slug>` resolves as it does without `members:` and the page lists `<member>` under that field in its frontmatter. A bare `<slug>` stays valid. The separator is `::` and is not configurable; the value splits at its first `::`, unless the whole value is itself a page slug. A `pattern:` applies to the whole `slug::member` text. An unknown member fails naming the page and the members it lists, and a page without the field lists none. It works with the recursive form, with `<dir>/*` (the field is read from the folder's `index.md`) and with `reference_type` (the type is checked first, and only pages of that type supply members). Pages sharing a slug each supply members. `members:` without a `reference:`, or on a `reference:` to a YAML glob, whose files have no frontmatter, is a schema error. Without `members:` a value holding `::` is an unknown slug |
 | `pattern` | a regular expression every value, or every item of a list, must match |
 | `schema` | for `value: object`, the nested keys, each described the same way. For `value: map`, the keys of every value. In a union such as `str\|object`, they are checked when the value is a mapping |
-| `key` | for `value: map`, what every key must be: a `pattern`, `vocabulary`, `definitions` or `reference` |
+| `key` | for `value: map`, what every key must be: a `pattern`, `vocabulary`, `definitions` or `reference`. A key is a string, so its `value:` is `str` or left out. Its `guidance:` follows the rule on the format page |
 | `values` | for `value: map` whose values are not mappings, the spec every value meets |
 | `items` | for a `value: list` of mappings, alone or in a union, the keys of every element |
 | `required` | on a nested key: it must be present |
@@ -245,8 +206,8 @@ not found from the working directory.
 
 ### Paths with `::`
 
-Two field keys address something inside something else with `::`. Both are used in
-`example/`, on `reviewer` and `source` in `.taxidermist/types/note.yaml`.
+`members:` addresses something inside a page with `::`, as `reviewer` in
+[`example/`](example/)'s `.taxidermist/types/note.yaml` does.
 
 ```yaml
 # Points into a page: people/alice.md has `skills: [go, sql]`.
@@ -254,25 +215,7 @@ reviewer:
   value: list
   reference: people
   members: skills        # `alice` and `alice::go` pass; `alice::rust` fails
-
-# A path through nested definitions, to any depth.
-source:
-  value: str
-  leaf_only: false       # the default; true requires a path to a leaf
-  definitions:
-    books:
-      means: Printed or e-books.
-      children:
-        fiction:
-          means: Invented stories.
-          children:
-            thriller: Suspense-driven plots.
-        nonfiction: Factual works.
-    movies: Feature films.
 ```
-
-`source: books::fiction::thriller` and `source: movies` pass. `source: fiction` fails
-and lists every valid path.
 
 ## Folder names
 
@@ -533,18 +476,6 @@ In a hand-written `.git/hooks/pre-commit`, or a tracked hooks directory:
 ```sh
 taxidermist hook || exit 1
 ```
-
-With the [pre-commit](https://pre-commit.com) framework:
-
-```yaml
-repos:
-- repo: https://github.com/jvanmelckebeke/taxidermist
-  rev: v0.2.0
-  hooks:
-  - id: taxidermist
-```
-
-pre-commit refuses to install while `core.hooksPath` is set, so pick one of the two.
 
 ## YAML
 
