@@ -122,19 +122,7 @@ func build(f *field) *spec.Spec {
 
 	// The scalar rules hold every value that no other part of the spec takes, and
 	// every item of a list that has no `items:`.
-	types, scalar, list := []string(nil), f.Value == "", f.Value == ""
-	for _, alt := range strings.Split(f.Value, "|") {
-		switch alt = strings.TrimSpace(alt); alt {
-		case "":
-		case "list":
-			list = true
-		case "object", "map":
-			scalar = scalar || mapping == ""
-		default:
-			scalar = true
-			types = append(types, alt)
-		}
-	}
+	types, scalar, list := f.forms()
 	rules := scalarRules(f)
 	rules.Types = types
 	if scalar {

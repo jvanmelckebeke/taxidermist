@@ -37,7 +37,7 @@ func (s *Schema) loadTraits() error {
 		for j, fname := range fs.Keys {
 			f := fs.Vals[j]
 			f.Name = fname
-			if err := s.bind(f, "traits.yaml"); err != nil {
+			if err := s.bind(f, atField, "traits.yaml"); err != nil {
 				return err
 			}
 		}
@@ -57,7 +57,7 @@ func (s *Schema) loadSingletons() error {
 	for i, name := range singles.Fields.Keys {
 		f := singles.Fields.Vals[i]
 		f.Name = name
-		if err := s.bind(f, "singletons.yaml"); err != nil {
+		if err := s.bind(f, atSingleton, "singletons.yaml"); err != nil {
 			return err
 		}
 		s.Singletons = append(s.Singletons, &Singleton{Name: name, AppliesTo: f.AppliesTo, spec: f})

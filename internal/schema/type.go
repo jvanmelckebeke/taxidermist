@@ -158,7 +158,7 @@ func (s *Schema) loadType(file string) error {
 	for i, name := range f.Fields.Keys {
 		own := f.Fields.Vals[i]
 		own.Name = name
-		if err := s.bind(own, rel); err != nil {
+		if err := s.bind(own, atField, rel); err != nil {
 			return err
 		}
 	}
@@ -353,7 +353,7 @@ func (s *Schema) checkFiles(t *typeFile, rel string) error {
 			return errf("%s: `key:` describes the entry names of `shape: map`, and this type is `shape: %s`.", rel, t.Shape)
 		}
 		t.Key.Name = "key"
-		if err := s.bind(t.Key, rel); err != nil {
+		if err := s.bind(t.Key, atMapKey, rel); err != nil {
 			return err
 		}
 	}
@@ -361,11 +361,8 @@ func (s *Schema) checkFiles(t *typeFile, rel string) error {
 		if t.Shape != "map" {
 			return errf("%s: `values:` describes the entries of `shape: map`, and this type is `shape: %s`.", rel, t.Shape)
 		}
-		if t.Values.Excludes != "" {
-			return errf("%s: `values:` has `excludes:`, but an entry is one value and has no other field to repeat.", rel)
-		}
 		t.Values.Name = "values"
-		if err := s.bind(t.Values, rel); err != nil {
+		if err := s.bind(t.Values, atMapValues, rel); err != nil {
 			return err
 		}
 	}
