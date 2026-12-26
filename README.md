@@ -553,7 +553,7 @@ Frontmatter and YAML files are parsed as YAML 1.2 by [yaml.v3](https://github.co
 it fails a `date` field. `yes` and `off` are strings, not booleans: write `true` and
 `false`. A key written twice in one block does not parse.
 
-In a field spec or a type file, an unknown key is a schema error, so a typo like
+In any schema file, an unknown key is a schema error, so a typo like
 `defintions:` stops the load instead of leaving a field that checks nothing.
 
 ## Development

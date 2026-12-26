@@ -196,6 +196,9 @@ func (s *Schema) bind(f *Field, where string) error {
 	if (f.Key != nil || f.Values != nil) && f.Value != "map" {
 		return errf("%s: field `%s` has `key:` or `values:`, which go with `value: map`.", where, f.Name)
 	}
+	if len(f.Schema.Keys) > 0 && !value.Allows(f.Value, "object") && !value.Allows(f.Value, "map") {
+		return errf("%s: field `%s` has `schema:`, which goes with `value: object` or `value: map`, alone or in a union.", where, f.Name)
+	}
 	if f.Values != nil && len(f.Schema.Keys) > 0 {
 		return errf("%s: field `%s` has both `values:` and `schema:`. A map's values are one or the other.", where, f.Name)
 	}
