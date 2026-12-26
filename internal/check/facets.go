@@ -11,8 +11,8 @@ import (
 
 	"github.com/jvanmelckebeke/taxidermist/internal/frontmatter"
 	"github.com/jvanmelckebeke/taxidermist/internal/schema"
+	"github.com/jvanmelckebeke/taxidermist/internal/spec"
 	"github.com/jvanmelckebeke/taxidermist/internal/value"
-	"go.yaml.in/yaml/v3"
 )
 
 // Facets prints every key and value in use per doctype, doctypes with no schema
@@ -68,61 +68,58 @@ func tallyFacets(s *schema.Schema, files []string) *facets {
 	return f
 }
 
-// tallyYAML counts a YAML file under the doctype its path takes, one mapping per
-// entry or item for `shape: map` and `shape: list`. A file no doctype or two
-// doctypes match is counted under <yaml> as a single mapping.
+// tallyYAML counts a YAML file under the doctype its path takes, once per mapping
+// the root of the doctype's tree leads to. A file no doctype or two doctypes match
+// is counted under <yaml> as a single mapping.
 func (f *facets) tallyYAML(s *schema.Schema, path string) {
 	raw, err := os.ReadFile(path)
 	if err != nil || !utf8.Valid(raw) {
 		return
 	}
-	var root yaml.Node
-	if yaml.Unmarshal(raw, &root) != nil || len(root.Content) == 0 {
+	doc, _, err := value.Decode(raw)
+	if err != nil {
 		return
 	}
-	top := root.Content[0]
-	dt, shape := NoFilesMatch, "fields"
+	dt, root := NoFilesMatch, (*spec.Spec)(nil)
 	rel, _ := filepath.Rel(s.Base, path)
 	if types := s.TypesOf(filepath.ToSlash(rel)); len(types) == 1 {
-		dt, shape = types[0].Doctype, types[0].Shape
-		if types[0].Values != nil && top.Kind == yaml.MappingNode {
-			f.tallyValues(dt, top)
-			return
-		}
+		dt, root = types[0].Doctype, types[0].Root
 	}
-	var maps []*yaml.Node
-	switch {
-	case shape == "map" && top.Kind == yaml.MappingNode:
-		for i := 1; i < len(top.Content); i += 2 {
-			maps = append(maps, top.Content[i])
-		}
-	case shape == "list" && top.Kind == yaml.SequenceNode:
-		maps = top.Content
-	case shape == "fields":
-		maps = []*yaml.Node{top}
-	}
-	for _, n := range maps {
-		if n.Kind != yaml.MappingNode {
-			continue
-		}
-		if m, err := value.MappingOf(n); err == nil && len(m.Keys) > 0 {
-			f.tally(dt, m)
-			f.entries[dt]++
-		}
+	for _, m := range mappings(doc, root) {
+		f.tally(dt, m)
+		f.entries[dt]++
 	}
 }
 
-// tallyValues counts each entry of a map doctype with `values:`. An entry has no
-// keys of its own, so its value is tallied under `<name>`.
-func (f *facets) tallyValues(dt string, top *yaml.Node) {
-	for i := 1; i < len(top.Content); i += 2 {
-		var v any
-		if top.Content[i].Decode(&v) != nil {
-			continue
+// mappings are what a document holds at its doctype's level: itself, or its entries
+// or items. An entry with `values:` has no keys of its own, so its value goes under
+// `<name>`. A nil root takes the document as one mapping.
+func mappings(doc any, root *spec.Spec) []*value.Mapping {
+	var entries []any
+	var each *spec.Spec
+	switch {
+	case root != nil && root.Map != nil:
+		if m, ok := doc.(*value.Mapping); ok {
+			for _, k := range m.Keys {
+				entries = append(entries, m.Fields[k])
+			}
 		}
-		f.tally(dt, &value.Mapping{Keys: []string{"<name>"}, Fields: map[string]any{"<name>": v}})
-		f.entries[dt]++
+		each = root.Map.Value
+	case root != nil && root.List != nil:
+		entries, _ = doc.([]any)
+		each = root.List
+	default:
+		entries = []any{doc}
 	}
+	var out []*value.Mapping
+	for _, v := range entries {
+		if each != nil && (each.Fields == nil || each.Fields.Of == "") {
+			out = append(out, &value.Mapping{Keys: []string{"<name>"}, Fields: map[string]any{"<name>": v}})
+		} else if m, ok := v.(*value.Mapping); ok && len(m.Keys) > 0 {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // tally counts one mapping's keys and values under a doctype.
