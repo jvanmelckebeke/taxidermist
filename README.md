@@ -93,6 +93,7 @@ Taxidermist finds the config in one of two ways:
    must name DIR, and it must be a folder directly beside the config.
 2. No flag: the config is `.taxidermist.yaml` in the working directory, and its
    `taxonomy:` names the schema folder.
+
 A document's `type:` selects its schema. A type file declares that doctype's
 `required` and `optional` fields; a key in neither list is a fault. It can also
 compose `traits`, add `required_when` conditions and define its own `fields`. The
