@@ -1,197 +1,186 @@
 package check
 
 import (
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/jvanmelckebeke/taxidermist/internal/schema"
+	"github.com/jvanmelckebeke/taxidermist/internal/spec"
 	"github.com/jvanmelckebeke/taxidermist/internal/value"
 )
 
-func (c *Checker) field(name string, v any, spec *schema.Field, add adder) {
-	if !value.Is(v, spec.Value) {
-		add("type", name, v, "expected "+spec.Value+", got "+value.TypeName(v))
+// walker holds one file's values against a type's tree. A label names a value by the
+// path down to it, and is empty for the whole file.
+type walker struct {
+	c    *Checker
+	add  adder
+	skip map[string]bool // the fields exempt.yaml lets this file omit
+}
+
+// value checks one value against its spec. The value's kind picks the part of the
+// spec that holds it.
+func (w walker) value(label string, v any, s *spec.Spec) {
+	if s.Fields != nil && s.Fields.Of != "" {
+		w.entry(label, v, s.Fields)
 		return
 	}
-	// A union such as `str|object` takes the nested check of the type the value has.
-	if m, ok := value.AsMap(v); ok {
-		switch spec.MappingAs() {
-		case "object":
-			c.keys(name, m, spec.Schema.Vals, add)
+	if !value.Is(v, s.Type) {
+		w.add("type", label, v, "expected "+s.Type+", got "+value.TypeName(v))
+		return
+	}
+	switch x := v.(type) {
+	case *value.Mapping:
+		switch {
+		case s.Fields != nil:
+			w.fields(label, x, s.Fields)
 			return
-		case "map":
-			c.mapping(name, m, spec, add)
+		case s.Map != nil:
+			w.entries(label, x, s.Map)
 			return
 		}
-	}
-	if list, ok := v.([]any); ok && value.Allows(spec.Value, "list") && len(spec.Items.Vals) > 0 {
-		for i, item := range list {
-			label := name + "[" + strconv.Itoa(i) + "]"
-			m, ok := value.AsMap(item)
-			if !ok {
-				add("shape", label, item, "expected a mapping with "+strings.Join(sortedNames(spec.Items.Vals), " · ")+", got "+value.TypeName(item))
-				continue
+	case []any:
+		if s.List != nil {
+			for i, item := range x {
+				w.value(label+"["+strconv.Itoa(i)+"]", item, s.List)
 			}
-			c.keys(label, m, spec.Items.Vals, add)
+			return
 		}
+	}
+	// A spec that is only a set of keys, as an item or a map's entry is, takes a
+	// mapping and nothing else.
+	if s.Type == "" && s.Scalar == nil && s.Fields != nil {
+		w.add("shape", label, v, "expected a mapping with "+strings.Join(sortedNames(s.Fields), " · ")+", got "+value.TypeName(v))
 		return
 	}
-	_, isList := v.([]any)
-	for i, x := range each(v) {
-		label := name
-		if isList {
-			label = name + "[" + strconv.Itoa(i) + "]"
+	w.scalar(label, v, s.Scalar)
+}
+
+// scalar checks one value against the pattern, the reference or the allowed values.
+func (w walker) scalar(label string, v any, rules *spec.Scalar) {
+	if rules == nil || v == nil {
+		return
+	}
+	if rules.Pattern != nil && value.IsScalar(v) && !rules.Pattern.MatchString(value.Text(v)) {
+		w.add("value", label, v, "does not match `"+rules.Pattern.String()+"`")
+	}
+	if rules.Ref != nil {
+		w.c.references(label, v, rules.Ref, w.add)
+		return
+	}
+	if rules.Values != nil {
+		if allowed := rules.Values.Selectable(); !member(v, allowed) {
+			w.add("value", label, v, "allowed: "+strings.Join(schema.SortedKeys(allowed), " · "))
 		}
-		c.element(label, x, spec, add)
 	}
 }
 
-// element checks one value, or one element of a list, against the field's reference
-// or its allowed values.
-func (c *Checker) element(label string, x any, spec *schema.Field, add adder) {
-	if x == nil {
-		return
-	}
-	if value.IsScalar(x) && !spec.Matches(value.Text(x)) {
-		add("value", label, x, "does not match `"+spec.Pattern+"`")
-	}
-	if spec.Reference != "" {
-		c.references(label, x, spec, add)
-		return
-	}
-	if len(spec.Enum()) > 0 && !member(x, spec.Selectable()) {
-		add("value", label, x, "allowed: "+strings.Join(schema.SortedKeys(spec.Selectable()), " · "))
+// entries checks a mapping of names: every key, then what it holds.
+func (w walker) entries(label string, m *value.Mapping, s *spec.Map) {
+	for _, k := range m.Keys {
+		key := value.Join(label, k)
+		if s.Key != nil {
+			w.scalar(key, k, s.Key.Scalar)
+		}
+		if s.Value != nil {
+			w.value(key, m.Fields[k], s.Value)
+		}
 	}
 }
 
-// keys checks one mapping against a `schema:` or `items:` block: each declared key
-// gets the same checks as a top-level field, and nothing else is allowed.
-func (c *Checker) keys(label string, m map[string]any, sub []*schema.Field, add adder) {
-	known := map[string]bool{}
-	for _, rule := range sub {
-		known[rule.Name] = true
-		got, ok := m[rule.Name]
-		key := label + "." + rule.Name
-		if !ok {
-			if rule.Required {
-				add("missing", key, nil, "required key of `"+label+"`")
-			}
+// entry checks a doctype's own level: a whole file, or one entry or item of one. An
+// empty one is a mapping with nothing in it.
+func (w walker) entry(label string, v any, f *spec.Fields) {
+	if v == nil {
+		v = &value.Mapping{}
+	}
+	m, ok := v.(*value.Mapping)
+	if !ok {
+		w.add("type", label, v, "expected a mapping of `"+f.Of+"`'s fields, got "+value.TypeName(v))
+		return
+	}
+	w.fields(label, m, f)
+}
+
+// fields checks a mapping of named keys: first the missing ones, then the ones it
+// has, in the file's order. It returns the keys required here, `required_when`
+// included.
+func (w walker) fields(label string, m *value.Mapping, f *spec.Fields) []string {
+	var required []string
+	declared := map[string]spec.Field{}
+	for _, field := range f.List {
+		declared[field.Name] = field
+		if !obliged(m, field) {
 			continue
 		}
-		c.field(key, got, rule, add)
-	}
-	extra := make([]string, 0)
-	for k := range m {
-		if !known[k] {
-			extra = append(extra, k)
-		}
-	}
-	sort.Strings(extra)
-	for _, k := range extra {
-		add("shape", label+"."+k, m[k], "not a key of `"+label+"`. Allowed: "+strings.Join(sortedNames(sub), " · "))
-	}
-}
-
-// mapping checks a `value: map`: every key against `key:`, and every value against
-// `schema:`, as an object's keys, or against `values:`, as a field.
-func (c *Checker) mapping(label string, m map[string]any, spec *schema.Field, add adder) {
-	names := make([]string, 0, len(m))
-	for k := range m {
-		names = append(names, k)
-	}
-	sort.Strings(names)
-	for _, k := range names {
-		key := label + "." + k
-		if spec.Key != nil {
-			c.element(key, k, spec.Key, add)
+		required = append(required, field.Name)
+		if _, ok := m.Get(field.Name); ok {
+			continue
 		}
 		switch {
-		case len(spec.Schema.Vals) > 0:
-			sub, ok := value.AsMap(m[k])
-			if !ok {
-				add("shape", key, m[k], "expected a mapping with "+strings.Join(sortedNames(spec.Schema.Vals), " · ")+", got "+value.TypeName(m[k]))
-				continue
-			}
-			c.keys(key, sub, spec.Schema.Vals, add)
-		case spec.Values != nil:
-			c.field(key, m[k], spec.Values, add)
-		}
-	}
-}
-
-// fieldSet checks one mapping against a doctype's field set: a frontmatter block,
-// a whole YAML file, or one entry or item of one. prefix leads every fault's field,
-// so a fault inside an entry names the path down to its key. It returns the fields
-// required here, `required_when` included.
-func (c *Checker) fieldSet(prefix string, fm *value.Mapping, t *schema.Type, skip map[string]bool, add adder) []string {
-	required, optional := obligations(fm, t)
-	for _, f := range required {
-		if _, ok := fm.Get(f); !ok && !skip[f] {
-			add("missing", prefix+f, nil, "required on `"+t.Doctype+"`")
+		case f.Of == "":
+			w.add("missing", value.Join(label, field.Name), nil, "required key of `"+label+"`")
+		case !w.skip[field.Name]:
+			w.add("missing", value.Join(label, field.Name), nil, "required on `"+f.Of+"`")
 		}
 	}
 
-	allowed := map[string]bool{}
-	for _, f := range required {
-		allowed[f] = true
-	}
-	for _, f := range optional {
-		allowed[f] = true
-	}
-	for _, name := range fm.Keys {
-		v := fm.Fields[name]
-		label := prefix + name
-		if !allowed[name] {
-			add("unknown", label, v, "not declared for `"+t.Doctype+"` in types/"+t.Slug+".yaml")
-			continue
-		}
-		spec := t.Resolved[name]
-		if spec == nil {
-			if len(c.S.Owners[name]) > 0 {
-				add("value", label, v, "`"+name+"` does not apply to `"+t.Doctype+"`")
+	for _, name := range m.Keys {
+		v, key := m.Fields[name], value.Join(label, name)
+		field, ok := declared[name]
+		switch {
+		case !ok && f.Of == "":
+			w.add("shape", key, v, "not a key of `"+label+"`. Allowed: "+strings.Join(sortedNames(f), " · "))
+		case !ok:
+			w.add("unknown", key, v, "not declared for `"+f.Of+"` in types/"+w.c.S.Types[f.Of].Slug+".yaml")
+		case field.Spec == nil:
+			if len(w.c.S.Owners[name]) > 0 {
+				w.add("value", key, v, "`"+name+"` does not apply to `"+f.Of+"`")
 			}
-			continue
-		}
-		c.field(label, v, spec, add)
-		if spec.Excludes == "" {
-			continue
-		}
-		other, ok := fm.Get(spec.Excludes)
-		if !ok {
-			continue
-		}
-		for _, x := range each(v) {
-			for _, y := range each(other) {
-				if x != nil && value.Text(x) == value.Text(y) {
-					add("value", label, x, "repeats the file's own `"+spec.Excludes+"`")
-				}
-			}
+		default:
+			w.value(key, v, field.Spec)
+			w.excluded(key, v, m, field.Excludes)
 		}
 	}
 	return required
 }
 
-// obligations are the fields a mapping must and may carry: the doctype's lists, with
-// each `required_when` field required where its condition holds and optional elsewhere.
-func obligations(fm *value.Mapping, t *schema.Type) (required, optional []string) {
-	required = append([]string(nil), t.Required...)
-	optional = append([]string(nil), t.Optional...)
-	for _, cond := range t.RequiredWhen {
-		all := true
-		for i, k := range cond.When.Keys {
-			got, _ := fm.Get(k)
-			if value.Text(got) != value.Text(cond.When.Vals[i]) {
-				all = false
-				break
+// excluded faults each value that the sibling named other holds too.
+func (w walker) excluded(label string, v any, m *value.Mapping, other string) {
+	if other == "" {
+		return
+	}
+	got, ok := m.Get(other)
+	if !ok {
+		return
+	}
+	for _, x := range each(v) {
+		for _, y := range each(got) {
+			if x != nil && value.Text(x) == value.Text(y) {
+				w.add("value", label, x, "repeats the file's own `"+other+"`")
 			}
 		}
-		if all {
-			required = append(required, cond.Field)
-		} else if !slices.Contains(optional, cond.Field) {
-			optional = append(optional, cond.Field)
+	}
+}
+
+// obliged is true when the mapping must have the field.
+func obliged(m *value.Mapping, f spec.Field) bool {
+	if f.Required || len(f.RequiredWhen) == 0 {
+		return f.Required
+	}
+	for _, match := range f.RequiredWhen {
+		if got, _ := m.Get(match.Field); value.Text(got) != match.Value {
+			return false
 		}
 	}
-	return required, optional
+	return true
+}
+
+func sortedNames(f *spec.Fields) []string {
+	out := make([]string, len(f.List))
+	for i, field := range f.List {
+		out[i] = field.Name
+	}
+	sort.Strings(out)
+	return out
 }

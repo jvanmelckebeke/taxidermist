@@ -6,9 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"go.yaml.in/yaml/v3"
-
-	"github.com/jvanmelckebeke/taxidermist/internal/schema"
+	"github.com/jvanmelckebeke/taxidermist/internal/spec"
 	"github.com/jvanmelckebeke/taxidermist/internal/value"
 )
 
@@ -17,9 +15,7 @@ import (
 const NoFilesMatch = "<yaml>"
 
 // yamlFile checks a YAML file against the one doctype whose `files:` glob matches
-// its path. The doctype's `shape:` says what its top level is: a field set, a map
-// of entries that each take the field set or the `values:` spec, or a list of items
-// that each take the field set.
+// its path, holding the whole document against the root of the doctype's tree.
 func (c *Checker) yamlFile(path string, raw []byte, r *Result, add adder) {
 	rel := c.rel(path)
 	types := c.S.TypesOf(rel)
@@ -44,114 +40,54 @@ func (c *Checker) yamlFile(path string, raw []byte, r *Result, add adder) {
 		add("parse", "<file>", nil, "the file is not UTF-8")
 		return
 	}
-	var root yaml.Node
-	if err := yaml.Unmarshal(raw, &root); err != nil {
+	doc, repeats, err := value.Decode(raw)
+	if err != nil {
 		add("parse", "<file>", nil, "the file does not parse, so every reader of it fails: "+firstLine(err.Error()))
 		return
 	}
-	var top *yaml.Node
-	if len(root.Content) > 0 {
-		top = root.Content[0]
+	for _, r := range repeats {
+		add("parse", r.Path, nil, "the key is defined on line "+strconv.Itoa(r.First)+" and again on line "+
+			strconv.Itoa(r.Again)+", so a reader either fails or drops one of the two")
 	}
-	skip := c.exemptions(path)
-	switch t.Shape {
-	case "map":
-		if !c.kindIs(top, yaml.MappingNode, "a mapping of entries (`shape: map`)", add) {
-			return
-		}
-		// Walking the node skips the repeated-key check yaml.v3 does when it decodes.
-		lines := map[string]int{}
-		for i := 0; i+1 < len(top.Content); i += 2 {
-			k := top.Content[i].Value
-			if line, ok := lines[k]; ok {
-				add("parse", k, nil, "the key is already defined on line "+strconv.Itoa(line)+", so a reader either fails or drops one of the two entries")
-			}
-			lines[k] = top.Content[i].Line
-			if t.Key != nil {
-				c.element(k, k, t.Key, add)
-			}
-			if t.Values != nil {
-				c.value(k, top.Content[i+1], t.Values, add)
-				continue
-			}
-			c.entry(k, top.Content[i+1], t, skip, add)
-		}
-	case "list":
-		if !c.kindIs(top, yaml.SequenceNode, "a list of items (`shape: list`)", add) {
-			return
-		}
-		for i, item := range top.Content {
-			c.entry("["+strconv.Itoa(i)+"]", item, t, skip, add)
-		}
-	default:
-		if !c.kindIs(top, yaml.MappingNode, "a mapping of fields", add) {
-			return
-		}
-		c.entry("", top, t, skip, add)
+	if doc != nil && !kindFits(doc, t.Root) {
+		add("type", "<file>", nil, "the top level is "+kindName(doc)+"; the doctype wants "+wanted(t.Root))
+		return
 	}
+	// An empty file is still a mapping of fields, with all of them missing.
+	if doc == nil && t.Root.Fields == nil {
+		return
+	}
+	walker{c: c, add: add, skip: c.exemptions(path)}.value("", doc, t.Root)
 }
 
-// kindIs is true when n is a node of the kind, or empty. Otherwise it adds a fault
-// saying what the doctype's shape wants.
-func (c *Checker) kindIs(n *yaml.Node, kind yaml.Kind, want string, add adder) bool {
-	if isNull(n) || n.Kind == kind {
-		return true
+// kindFits is true when a document is the kind the root of a tree holds.
+func kindFits(doc any, root *spec.Spec) bool {
+	if root.List != nil {
+		_, ok := doc.([]any)
+		return ok
 	}
-	add("type", "<file>", nil, "the top level is "+kindName(n)+"; the doctype wants "+want)
-	return false
+	_, ok := doc.(*value.Mapping)
+	return ok
 }
 
-func kindName(n *yaml.Node) string {
-	switch n.Kind {
-	case yaml.MappingNode:
+func wanted(root *spec.Spec) string {
+	switch {
+	case root.Map != nil:
+		return "a mapping of entries (`shape: map`)"
+	case root.List != nil:
+		return "a list of items (`shape: list`)"
+	}
+	return "a mapping of fields"
+}
+
+func kindName(v any) string {
+	switch v.(type) {
+	case *value.Mapping:
 		return "a mapping"
-	case yaml.SequenceNode:
+	case []any:
 		return "a list"
 	}
-	var got any
-	_ = n.Decode(&got)
-	return "a " + value.TypeName(got)
-}
-
-// value checks one entry of a map doctype with `values:`, as a `value: map`
-// field checks each of its values.
-func (c *Checker) value(label string, n *yaml.Node, spec *schema.Field, add adder) {
-	var got any
-	if err := n.Decode(&got); err != nil {
-		add("parse", label, nil, firstLine(err.Error()))
-		return
-	}
-	c.field(label, got, spec, add)
-}
-
-// entry checks one mapping against the doctype's field set. label names it in a
-// fault: an entry's key, an item's index, or nothing for the whole file.
-func (c *Checker) entry(label string, n *yaml.Node, t *schema.Type, skip map[string]bool, add adder) {
-	prefix := ""
-	if label != "" {
-		prefix = label + "."
-	}
-	if isNull(n) {
-		c.fieldSet(prefix, &value.Mapping{Fields: map[string]any{}}, t, skip, add)
-		return
-	}
-	if n.Kind != yaml.MappingNode {
-		var got any
-		_ = n.Decode(&got)
-		add("type", label, got, "expected a mapping of `"+t.Doctype+"`'s fields, got "+value.TypeName(got))
-		return
-	}
-	doc, err := value.MappingOf(n)
-	if err != nil {
-		add("parse", label, nil, firstLine(err.Error()))
-		return
-	}
-	c.fieldSet(prefix, doc, t, skip, add)
-}
-
-// isNull is true for an empty file or a key with no value.
-func isNull(n *yaml.Node) bool {
-	return n == nil || (n.Kind == yaml.ScalarNode && n.Tag == "!!null")
+	return "a " + value.TypeName(v)
 }
 
 // rel is a path relative to the taxonomy's parent, with slashes.

@@ -16,6 +16,8 @@ func AsMap(v any) (map[string]any, bool) {
 			out[Text(k)] = x
 		}
 		return out, true
+	case *Mapping:
+		return m.Fields, true
 	}
 	return nil, false
 }

@@ -177,7 +177,7 @@ A field is described by these keys:
 | `schema` | for `value: object`, the nested keys, each described the same way. For `value: map`, the keys of every value. In a union such as `str\|object`, they are checked when the value is a mapping |
 | `key` | for `value: map`, what every key must be: a `pattern`, `vocabulary`, `definitions` or `reference` |
 | `values` | for `value: map` whose values are not mappings, the spec every value meets |
-| `items` | for a `value: list` of mappings, the keys of every element |
+| `items` | for a `value: list` of mappings, alone or in a union, the keys of every element |
 | `required` | on a nested key: it must be present |
 | `excludes` | another field of the same document; no value here may repeat its value. `also_themes` with `excludes: theme` can't list the file's own `theme` |
 | `dynamic` | the value set changes too often to enumerate; the type is still checked |
@@ -551,7 +551,7 @@ pre-commit refuses to install while `core.hooksPath` is set, so pick one of the 
 Frontmatter and YAML files are parsed as YAML 1.2 by [yaml.v3](https://github.com/yaml/go-yaml).
 `2026-04-01` is a date and `value: date` accepts it; `2026-02-30` is a string, so
 it fails a `date` field. `yes` and `off` are strings, not booleans: write `true` and
-`false`. A key written twice in one block does not parse.
+`false`. A key written twice in one mapping is a `parse` fault. In a YAML file it names the key and both lines, at any depth.
 
 In any schema file, an unknown key is a schema error, so a typo like
 `defintions:` stops the load instead of leaving a field that checks nothing.

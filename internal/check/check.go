@@ -35,7 +35,6 @@ package check
 import (
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/jvanmelckebeke/taxidermist/internal/schema"
@@ -152,15 +151,6 @@ func member(v any, enum []schema.Def) bool {
 		}
 	}
 	return false
-}
-
-func sortedNames(fs []*schema.Field) []string {
-	out := make([]string, len(fs))
-	for i, f := range fs {
-		out[i] = f.Name
-	}
-	sort.Strings(out)
-	return out
 }
 
 func firstLine(s string) string {

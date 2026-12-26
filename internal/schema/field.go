@@ -7,19 +7,13 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jvanmelckebeke/taxidermist/internal/spec"
 	"github.com/jvanmelckebeke/taxidermist/internal/value"
 	"go.yaml.in/yaml/v3"
 )
 
 // Def is one allowed value and what it means.
-type Def struct {
-	Key   string
-	Means string
-	Not   string // what the value is not for, where a neighbour is easy to confuse with it
-	Group string // the vocabulary group it sits under, if any
-	Layer bool   // a layer of a `children:` tree that is not a value by itself
-	Date  string // the ISO anchor date of a vocabulary definition, when its vocabulary has `requires_date:`
-}
+type Def = spec.Def
 
 // SortedKeys are the keys of a list of definitions, sorted, once each.
 func SortedKeys(defs []Def) []string {
@@ -198,6 +192,9 @@ func (s *Schema) bind(f *Field, where string) error {
 	}
 	if len(f.Schema.Keys) > 0 && !value.Allows(f.Value, "object") && !value.Allows(f.Value, "map") {
 		return errf("%s: field `%s` has `schema:`, which goes with `value: object` or `value: map`, alone or in a union.", where, f.Name)
+	}
+	if len(f.Items.Keys) > 0 && !value.Allows(f.Value, "list") {
+		return errf("%s: field `%s` has `items:`, which goes with `value: list`, alone or in a union.", where, f.Name)
 	}
 	if f.Values != nil && len(f.Schema.Keys) > 0 {
 		return errf("%s: field `%s` has both `values:` and `schema:`. A map's values are one or the other.", where, f.Name)

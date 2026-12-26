@@ -28,7 +28,7 @@ func (c *Checker) markdownFile(path string, raw []byte, r *Result, add adder) {
 	if t == nil {
 		return
 	}
-	required := c.fieldSet("", fm, t, c.exemptions(path), add)
+	required := walker{c: c, add: add, skip: c.exemptions(path)}.fields("", fm, t.Root.Fields)
 	if t.Directory != "" {
 		c.directory(path, fm, t, required, add)
 	}

@@ -9,66 +9,64 @@ import (
 	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/jvanmelckebeke/taxidermist/internal/frontmatter"
 	"github.com/jvanmelckebeke/taxidermist/internal/schema"
+	"github.com/jvanmelckebeke/taxidermist/internal/spec"
 	"github.com/jvanmelckebeke/taxidermist/internal/value"
 )
 
-// references checks that every value is the slug of a page anywhere under the
-// directory the field names, so `reference: collections` reaches every kind's
-// subfolder. A `<dir>/*` reference names directories instead: the value is a folder
+// references checks that every value is one the reference names. For a directory that
+// is the slug of a page anywhere under it, so `reference: collections` reaches every
+// kind's subfolder. A `<dir>/*` reference names directories instead: the value is a folder
 // directly under <dir> that holds an index.md, and the pages inside it are not values.
 // A reference to a YAML file takes that file's top-level keys. A reference to a YAML
 // glob, such as `repos/*/*.yaml`, takes one value per matched file: its path below the
 // directory before the first wildcard, without the extension (`bus/key-proxy`). With `reference_type:`,
 // only a page whose own `type:` is that doctype counts, read from index.md for `<dir>/*`.
-func (c *Checker) references(label string, v any, spec *schema.Field, add adder) {
-	ref := spec.Reference
+func (c *Checker) references(label string, v any, ref *spec.Reference, add adder) {
 	pages := c.pages(ref)
-	dir, nested := strings.CutSuffix(ref, "/*")
+	dir := strings.TrimSuffix(ref.Path, "/*")
 	shown := schema.Display(filepath.Join(c.S.Base, dir))
 	for _, x := range each(v) {
 		if x == nil {
 			continue
 		}
 		slug, member, pointed := value.Text(x), "", false
-		if spec.Members != "" && !pages[slug] {
+		if ref.Members != "" && !pages[slug] {
 			slug, member, pointed = strings.Cut(slug, "::")
 		}
 		if pages[slug] {
-			if spec.RefType != "" && !c.referenceType(label, slug, x, spec, add) {
+			if ref.Type != "" && !c.referenceType(label, slug, x, ref, add) {
 				continue
 			}
 			if pointed {
-				c.member(label, slug, member, x, spec, add)
+				c.member(label, slug, member, x, ref, add)
 			}
 			continue
 		}
 		var why string
-		switch {
-		case schema.IsYAMLGlob(ref):
-			why = "not the path of a file matching " + schema.Display(filepath.Join(c.S.Base, ref)) +
+		switch ref.Form {
+		case spec.Files:
+			why = "not the path of a file matching " + schema.Display(filepath.Join(c.S.Base, ref.Path)) +
 				", without its extension. The glob matches " + strconv.Itoa(len(pages)) + " files"
 			add("value", label, x, why)
 			continue
-		case schema.IsYAMLPath(ref):
+		case spec.Keys:
 			why = "not a top-level key of " + shown
-			if _, err := os.Stat(filepath.Join(c.S.Base, ref)); err != nil {
+			if _, err := os.Stat(filepath.Join(c.S.Base, ref.Path)); err != nil {
 				why += ", which does not exist"
 			} else {
 				why += ", which has " + strconv.Itoa(len(pages)) + " keys"
 			}
 			add("value", label, x, why)
 			continue
-		case nested:
+		case spec.Folders:
 			why = "no page at " + shown + "/" + slug + "/index.md"
 		default:
 			why = "no page at " + shown + "/" + slug + ".md"
 		}
 		noun := "pages"
-		if nested {
+		if ref.Form == spec.Folders {
 			noun = "directories with an index.md"
 		}
 		if len(pages) > 0 {
@@ -83,9 +81,9 @@ func (c *Checker) references(label string, v any, spec *schema.Field, add adder)
 // referenceType checks that a page the value names declares the field's
 // `reference_type:`, and reports whether it does. Two pages may share a stem under
 // the referenced directory, and one of the right type is enough.
-func (c *Checker) referenceType(label, slug string, x any, spec *schema.Field, add adder) bool {
-	types := c.pageTypes(spec.Reference)[slug]
-	if slices.Contains(types, spec.RefType) {
+func (c *Checker) referenceType(label, slug string, x any, ref *spec.Reference, add adder) bool {
+	types := c.pageTypes(ref)[slug]
+	if slices.Contains(types, ref.Type) {
 		return true
 	}
 	var shown []string
@@ -95,19 +93,19 @@ func (c *Checker) referenceType(label, slug string, x any, spec *schema.Field, a
 		}
 		shown = append(shown, "`"+t+"`")
 	}
-	add("value", label, x, "the page is "+strings.Join(shown, ", ")+"; this field takes only `"+spec.RefType+"` pages")
+	add("value", label, x, "the page is "+strings.Join(shown, ", ")+"; this field takes only `"+ref.Type+"` pages")
 	return false
 }
 
 // member checks the part of `<slug>::<member>` after the separator against what the
 // page lists under the field's `members:`. Two pages may share a stem, and a member
 // of either counts.
-func (c *Checker) member(label, slug, member string, x any, spec *schema.Field, add adder) {
-	got := c.pageMembers(spec)[slug]
+func (c *Checker) member(label, slug, member string, x any, ref *spec.Reference, add adder) {
+	got := c.pageMembers(ref)[slug]
 	if slices.Contains(got, member) {
 		return
 	}
-	why := "`" + member + "` is not listed under `" + spec.Members + "` on page `" + slug + "`"
+	why := "`" + member + "` is not listed under `" + ref.Members + "` on page `" + slug + "`"
 	if len(got) > 0 {
 		why += ". It lists " + strings.Join(got, " · ")
 	} else {
@@ -117,15 +115,15 @@ func (c *Checker) member(label, slug, member string, x any, spec *schema.Field, 
 }
 
 // eachPage calls fn with the slug and path of every page a reference names.
-func (c *Checker) eachPage(ref string, fn func(slug, path string)) {
-	if dir, nested := strings.CutSuffix(ref, "/*"); nested {
-		root := filepath.Join(c.S.Base, dir)
+func (c *Checker) eachPage(ref *spec.Reference, fn func(slug, path string)) {
+	if ref.Form == spec.Folders {
+		root := filepath.Join(c.S.Base, strings.TrimSuffix(ref.Path, "/*"))
 		for name := range c.pages(ref) {
 			fn(name, filepath.Join(root, name, "index.md"))
 		}
 		return
 	}
-	for _, p := range walkPages(filepath.Join(c.S.Base, ref)) {
+	for _, p := range walkPages(filepath.Join(c.S.Base, ref.Path)) {
 		if stem := strings.TrimSuffix(filepath.Base(p), ".md"); stem != "index" {
 			fn(stem, p)
 		}
@@ -134,9 +132,9 @@ func (c *Checker) eachPage(ref string, fn func(slug, path string)) {
 
 // pageMembers maps each slug of a page reference to the scalars listed under field in
 // the frontmatter of every page with that slug. A page without the field lists none.
-func (c *Checker) pageMembers(spec *schema.Field) map[string][]string {
-	ref, field := spec.Reference, spec.Members
-	key := ref + "\x00" + field + "\x00" + spec.RefType
+func (c *Checker) pageMembers(ref *spec.Reference) map[string][]string {
+	field := ref.Members
+	key := ref.Path + "\x00" + field + "\x00" + ref.Type
 	if out, ok := c.members[key]; ok {
 		return out
 	}
@@ -147,8 +145,8 @@ func (c *Checker) pageMembers(spec *schema.Field) map[string][]string {
 		if err != nil || fm == nil {
 			return
 		}
-		if spec.RefType != "" {
-			if t, _ := fm.Get("type"); !value.IsScalar(t) || value.Text(t) != spec.RefType {
+		if ref.Type != "" {
+			if t, _ := fm.Get("type"); !value.IsScalar(t) || value.Text(t) != ref.Type {
 				return
 			}
 		}
@@ -168,8 +166,8 @@ func (c *Checker) pageMembers(spec *schema.Field) map[string][]string {
 
 // pageTypes maps each value of a page reference to the `type:` of every page it names.
 // A page with no readable `type:` maps to "".
-func (c *Checker) pageTypes(ref string) map[string][]string {
-	if out, ok := c.types[ref]; ok {
+func (c *Checker) pageTypes(ref *spec.Reference) map[string][]string {
+	if out, ok := c.types[ref.Path]; ok {
 		return out
 	}
 	out := map[string][]string{}
@@ -184,17 +182,20 @@ func (c *Checker) pageTypes(ref string) map[string][]string {
 		out[name] = append(out[name], t)
 	}
 	c.eachPage(ref, read)
-	c.types[ref] = out
+	c.types[ref.Path] = out
 	return out
 }
 
-func (c *Checker) pages(ref string) map[string]bool {
-	if p, ok := c.refs[ref]; ok {
+// pages is every value the reference takes, the slugs of its pages unless its form
+// says otherwise.
+func (c *Checker) pages(ref *spec.Reference) map[string]bool {
+	if p, ok := c.refs[ref.Path]; ok {
 		return p
 	}
 	out := map[string]bool{}
-	if schema.IsYAMLGlob(ref) {
-		root, rest := schema.GlobRoot(ref)
+	switch ref.Form {
+	case spec.Files:
+		root, rest := schema.GlobRoot(ref.Path)
 		fsys := os.DirFS(filepath.Join(c.S.Base, root))
 		matches, _ := fs.Glob(fsys, rest)
 		for _, rel := range matches {
@@ -203,30 +204,29 @@ func (c *Checker) pages(ref string) map[string]bool {
 			}
 			out[strings.TrimSuffix(rel, path.Ext(rel))] = true
 		}
-	} else if schema.IsYAMLPath(ref) {
-		raw, _ := os.ReadFile(filepath.Join(c.S.Base, ref))
-		var root yaml.Node
-		if yaml.Unmarshal(raw, &root) == nil && len(root.Content) > 0 && root.Content[0].Kind == yaml.MappingNode {
-			m := root.Content[0]
-			for i := 0; i+1 < len(m.Content); i += 2 {
-				out[m.Content[i].Value] = true
+	case spec.Keys:
+		raw, _ := os.ReadFile(filepath.Join(c.S.Base, ref.Path))
+		doc, _, _ := value.Decode(raw)
+		if m, ok := doc.(*value.Mapping); ok {
+			for _, k := range m.Keys {
+				out[k] = true
 			}
 		}
-	} else if dir, nested := strings.CutSuffix(ref, "/*"); nested {
-		root := filepath.Join(c.S.Base, dir)
+	case spec.Folders:
+		root := filepath.Join(c.S.Base, strings.TrimSuffix(ref.Path, "/*"))
 		entries, _ := os.ReadDir(root)
 		for _, e := range entries {
 			if st, err := os.Stat(filepath.Join(root, e.Name(), "index.md")); err == nil && !st.IsDir() {
 				out[e.Name()] = true
 			}
 		}
-	} else {
-		for _, p := range walkPages(filepath.Join(c.S.Base, ref)) {
+	default:
+		for _, p := range walkPages(filepath.Join(c.S.Base, ref.Path)) {
 			if stem := strings.TrimSuffix(filepath.Base(p), ".md"); stem != "index" {
 				out[stem] = true
 			}
 		}
 	}
-	c.refs[ref] = out
+	c.refs[ref.Path] = out
 	return out
 }
