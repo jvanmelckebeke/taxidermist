@@ -19,7 +19,7 @@ import (
 // is the slug of a page anywhere under it, so `reference: collections` reaches every
 // kind's subfolder. A `<dir>/*` reference names directories instead: the value is a folder
 // directly under <dir> that holds an index.md, and the pages inside it are not values.
-// A reference to a YAML file takes that file's top-level keys. A reference to a YAML
+// A reference to a YAML
 // glob, such as `repos/*/*.yaml`, takes one value per matched file: its path below the
 // directory before the first wildcard, without the extension (`bus/key-proxy`). With `reference_type:`,
 // only a page whose own `type:` is that doctype counts, read from index.md for `<dir>/*`.
@@ -49,15 +49,6 @@ func (c *Checker) references(label string, v any, ref *spec.Reference, add adder
 		case spec.Files:
 			why = "not the path of a file matching " + schema.Display(filepath.Join(c.S.Base, ref.Path)) +
 				", without its extension. The glob matches " + strconv.Itoa(len(pages)) + " files"
-			add("value", label, x, why)
-			continue
-		case spec.Keys:
-			why = "not a top-level key of " + shown
-			if _, err := os.Stat(filepath.Join(c.S.Base, ref.Path)); err != nil {
-				why += ", which does not exist"
-			} else {
-				why += ", which has " + strconv.Itoa(len(pages)) + " keys"
-			}
 			add("value", label, x, why)
 			continue
 		case spec.Folders:
@@ -203,14 +194,6 @@ func (c *Checker) pages(ref *spec.Reference) map[string]bool {
 				continue
 			}
 			out[strings.TrimSuffix(rel, path.Ext(rel))] = true
-		}
-	case spec.Keys:
-		raw, _ := os.ReadFile(filepath.Join(c.S.Base, ref.Path))
-		doc, _, _ := value.Decode(raw)
-		if m, ok := doc.(*value.Mapping); ok {
-			for _, k := range m.Keys {
-				out[k] = true
-			}
 		}
 	case spec.Folders:
 		root := filepath.Join(c.S.Base, strings.TrimSuffix(ref.Path, "/*"))

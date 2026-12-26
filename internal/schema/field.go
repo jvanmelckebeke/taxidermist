@@ -30,22 +30,40 @@ func SortedKeys(defs []Def) []string {
 }
 
 // Meaning is a definition: a one-line string, or a mapping with `means:` and an
-// optional `not:` that says what the value is not for. `children:` nests definitions
-// one layer down, so `books::fiction` is a value; `leaf_only:` overrides the field's
-// setting for the node's own value.
+// optional `not:` that says what the value is not for.
 type Meaning struct {
-	Means    string           `yaml:"means"`
-	Not      string           `yaml:"not"`
-	Children Ordered[Meaning] `yaml:"children"`
-	LeafOnly *bool            `yaml:"leaf_only"`
-	Date     string           `yaml:"date"`
+	Means string `yaml:"means"`
+	Not   string `yaml:"not"`
+	Date  string `yaml:"date"`
+}
+
+// The keys 1.0 dropped, and what to write instead.
+var dropped = map[string]string{
+	"children":  "list each full path, such as `books::fiction`, as its own definition",
+	"leaf_only": "list in `definitions:` only the full paths that are values",
+}
+
+func rejectDropped(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i < len(n.Content); i += 2 {
+		k := n.Content[i]
+		if instead, ok := dropped[k.Value]; ok {
+			return fmt.Errorf("line %d: `%s:` was dropped in 1.0; %s", k.Line, k.Value, instead)
+		}
+	}
+	return nil
 }
 
 func (m *Meaning) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind == yaml.ScalarNode {
 		return n.Decode(&m.Means)
 	}
-	if err := strict(n, "a definition", "means", "not", "children", "leaf_only", "date"); err != nil {
+	if err := rejectDropped(n); err != nil {
+		return err
+	}
+	if err := strict(n, "a definition", "means", "not", "date"); err != nil {
 		return err
 	}
 	type plain Meaning
@@ -83,7 +101,7 @@ type field struct {
 	Dynamic     bool             `yaml:"dynamic"`
 	Schema      Ordered[*field]  `yaml:"schema"`         // keys of a `value: object`, or of each value of a `value: map`
 	Items       Ordered[*field]  `yaml:"items"`          // keys of each mapping in a `value: list`
-	Reference   string           `yaml:"reference"`      // a directory of pages, `<dir>/*`, a YAML file whose top-level keys are the values, or a YAML glob such as `repos/*/*.yaml`, whose matched files' paths below the glob's root, extension removed, are the values
+	Reference   string           `yaml:"reference"`      // a directory of pages, `<dir>/*`, or a YAML glob such as `repos/*/*.yaml`, whose matched files' paths below the glob's root, extension removed, are the values
 	RefType     string           `yaml:"reference_type"` // the `type:` a referenced page must declare
 	Members     string           `yaml:"members"`        // a list field of the referenced page; `<slug>::<member>` is a value when the page lists the member there
 	Pattern     string           `yaml:"pattern"`        // a regular expression every scalar value matches
@@ -92,13 +110,15 @@ type field struct {
 	Required    bool             `yaml:"required"`       // nested keys only
 	AppliesTo   []string         `yaml:"applies_to"`     // singletons only
 	Excludes    string           `yaml:"excludes"`       // a field whose value this one never repeats
-	LeafOnly    bool             `yaml:"leaf_only"`      // with nested `children:` definitions, only a path to a leaf is a value
 	written     []string         // the keys the file writes, in its order
 	defs        []Def
 	re          *regexp.Regexp
 }
 
 func (f *field) UnmarshalYAML(n *yaml.Node) error {
+	if err := rejectDropped(n); err != nil {
+		return err
+	}
 	if err := strict(n, "a field", ruleNames()...); err != nil {
 		return err
 	}
@@ -159,13 +179,33 @@ func (s *Schema) bind(f *field, at place, where string) error {
 		}
 		f.re = re
 	}
-	if f.RefType != "" && (f.Reference == "" || IsYAMLPath(f.Reference)) {
-		return errf("%s: field `%s` has `reference_type:`, which goes with a `reference:` to pages; "+
-			"a YAML file's keys have no type.", where, f.Name)
+	if IsYAMLPath(f.Reference) && !IsYAMLGlob(f.Reference) {
+		return errf("%s: field `%s` has `reference: %s`, and a reference to one YAML file was dropped in 1.0. "+
+			"Name a vocabulary with `from: %s` under `vocabulary:`; a type with `files:` must govern that file.",
+			where, f.Name, f.Reference, f.Reference)
 	}
-	if f.Members != "" && (f.Reference == "" || IsYAMLPath(f.Reference)) {
+	if f.Reference != "" {
+		for _, list := range []struct {
+			key string
+			set bool
+		}{{"definitions", len(f.Definitions.Keys) > 0}, {"vocabulary", f.Vocabulary != ""}} {
+			if list.set {
+				return errf("%s: field `%s` has both `reference:` and `%s:`. The reference names the values, "+
+					"so the list is never checked. Keep one.", where, f.Name, list.key)
+			}
+		}
+	}
+	if at == atMapKey && f.Value != "" && f.Value != "str" {
+		return errf("%s: field `%s` has a `key:` with `value: %s`. A map's key is always a string, "+
+			"so write `str` or leave `value:` out.", where, f.Name, f.Value)
+	}
+	if f.RefType != "" && (f.Reference == "" || IsYAMLGlob(f.Reference)) {
+		return errf("%s: field `%s` has `reference_type:`, which goes with a `reference:` to pages; "+
+			"a glob's files have no type.", where, f.Name)
+	}
+	if f.Members != "" && (f.Reference == "" || IsYAMLGlob(f.Reference)) {
 		return errf("%s: field `%s` has `members:`, which goes with a `reference:` to pages; "+
-			"a YAML file's keys have no frontmatter to read members from, and without a `reference:` there is no page.", where, f.Name)
+			"a glob's files have no frontmatter to read members from, and without a `reference:` there is no page.", where, f.Name)
 	}
 	if f.Values != nil && len(f.Schema.Keys) > 0 {
 		return errf("%s: field `%s` has both `values:` and `schema:`. A map's values are one or the other.", where, f.Name)
@@ -181,42 +221,15 @@ func (s *Schema) bind(f *field, at place, where string) error {
 		}
 		f.defs = v.Defs
 	}
-	tree := false
-	var flatten func(prefix string, o Ordered[Meaning]) error
-	flatten = func(prefix string, o Ordered[Meaning]) error {
-		for i, k := range o.Keys {
-			m := o.Vals[i]
-			key := prefix + k
-			if k == "" {
-				return errf("%s: field `%s` has an empty definition key.", where, f.Name)
-			}
-			if strings.Contains(k, "::") {
-				return errf("%s: field `%s` has a definition `%s` containing `::`, which separates the layers of a path.", where, f.Name, k)
-			}
-			if m.Date != "" {
-				return errf("%s: field `%s` has `date:` on `%s`. Only a vocabulary definition takes it, in a vocabulary with `requires_date: true`.", where, f.Name, key)
-			}
-			kids := len(m.Children.Keys) > 0
-			if m.LeafOnly != nil && !kids {
-				return errf("%s: field `%s` has `leaf_only:` on `%s`, which has no `children:`.", where, f.Name, key)
-			}
-			leaf := f.LeafOnly
-			if m.LeafOnly != nil {
-				leaf = *m.LeafOnly
-			}
-			tree = tree || kids
-			f.defs = append(f.defs, Def{Key: key, Means: m.Means, Not: m.Not, Layer: kids && leaf})
-			if err := flatten(key+"::", m.Children); err != nil {
-				return err
-			}
+	for i, k := range f.Definitions.Keys {
+		m := f.Definitions.Vals[i]
+		if k == "" {
+			return errf("%s: field `%s` has an empty definition key.", where, f.Name)
 		}
-		return nil
-	}
-	if err := flatten("", f.Definitions); err != nil {
-		return err
-	}
-	if f.LeafOnly && !tree {
-		return errf("%s: field `%s` has `leaf_only:`, which goes with `children:` in its `definitions:`.", where, f.Name)
+		if m.Date != "" {
+			return errf("%s: field `%s` has `date:` on `%s`. Only a vocabulary definition takes it, in a vocabulary with `requires_date: true`.", where, f.Name, k)
+		}
+		f.defs = append(f.defs, Def{Key: k, Means: m.Means, Not: m.Not})
 	}
 	if f.Key != nil {
 		f.Key.Name = "key"

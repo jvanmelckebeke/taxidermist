@@ -1,7 +1,0 @@
-- id: taxidermist
-  name: taxidermist
-  description: Check staged markdown frontmatter against the schema, and that the generated docs folder is current.
-  entry: taxidermist hook
-  language: golang
-  pass_filenames: false
-  always_run: true

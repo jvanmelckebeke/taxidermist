@@ -27,8 +27,6 @@ import (
 type Schema struct {
 	Dir          string // the taxonomy directory
 	Base         string // the config's folder: roots, references, exemptions and `docs:` resolve against it
-	ConfigFile   string // the config file's name, for messages
-	Legacy       bool   // the config is the old <Dir>/scope.yaml
 	DocsDir      string // where `docs` writes the generated pages; <Dir>/format unless the config says
 	Roots        []string
 	Ungoverned   string // "error" or "report"
@@ -67,20 +65,16 @@ func errf(format string, a ...any) error { return &Error{fmt.Sprintf(format, a..
 
 // Load reads a schema. With dir set, the config is `.taxidermist.yaml` in dir's parent.
 // With dir empty, it is `.taxidermist.yaml` in the working directory, and its `taxonomy:`
-// names the folder. Either way a `scope.yaml` inside the folder is read when there is no
-// `.taxidermist.yaml`, and Schema.Legacy says so.
+// names the folder.
 func Load(dir string) (*Schema, error) {
 	w, err := locate(dir)
 	if err != nil {
 		return nil, err
 	}
 	s := &Schema{
-		Dir: w.dir, Base: filepath.Dir(w.config), ConfigFile: filepath.Base(w.config), Legacy: w.legacy,
+		Dir: w.dir, Base: filepath.Dir(w.config),
 		Types: map[string]*Type{}, Vocabularies: map[string]*Vocabulary{},
 		Owners: map[string]map[string]bool{},
-	}
-	if w.legacy {
-		s.Base = filepath.Dir(w.dir)
 	}
 	segments, err := s.loadConfig(w)
 	if err != nil {

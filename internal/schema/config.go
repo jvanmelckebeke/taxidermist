@@ -26,14 +26,14 @@ type Segment struct {
 // what a repo says about how taxidermist runs in it.
 const ConfigName = ".taxidermist.yaml"
 
-// legacyName is the config of the old layout, which sat inside the schema folder.
-const legacyName = "scope.yaml"
+// scopeName is the config of the layout before 1.0, which sat inside the schema folder.
+// It is not read; finding one without a config says to move it.
+const scopeName = "scope.yaml"
 
 // DefaultTaxonomy is the schema folder a config names when it does not say.
 const DefaultTaxonomy = ".taxidermist"
 
-// rawConfig is the config file as written. The old scope.yaml has the same keys minus
-// `taxonomy` and `docs`.
+// rawConfig is the config file as written.
 type rawConfig struct {
 	Taxonomy   string       `yaml:"taxonomy"`
 	Docs       string       `yaml:"docs"`
@@ -51,22 +51,10 @@ func (r *rawConfig) UnmarshalYAML(n *yaml.Node) error {
 	return n.Decode((*plain)(r))
 }
 
-// legacyConfig is the old scope.yaml.
-type legacyConfig rawConfig
-
-func (r *legacyConfig) UnmarshalYAML(n *yaml.Node) error {
-	if err := strict(n, "the config", "roots", "ungoverned", "invocation", "segments"); err != nil {
-		return err
-	}
-	type plain legacyConfig
-	return n.Decode((*plain)(r))
-}
-
 // where says which config file and schema folder a Load reads.
 type where struct {
 	config string // the config file
 	dir    string // the schema folder
-	legacy bool   // config is dir/scope.yaml
 }
 
 func exists(p string) bool {
@@ -76,8 +64,8 @@ func exists(p string) bool {
 
 // locate finds the config and the schema folder. With a folder given, the config is
 // `.taxidermist.yaml` beside it. Without one, it is `.taxidermist.yaml` in the working
-// directory and names the folder itself. The old `<dir>/scope.yaml` is still read when
-// no `.taxidermist.yaml` exists, and both existing is a half-done move.
+// directory and names the folder itself. A `<dir>/scope.yaml` is a fault: beside the
+// config it is a half-done move, and without one it has yet to be moved.
 func locate(dir string) (where, error) {
 	if dir != "" {
 		abs, err := filepath.Abs(dir)
@@ -105,11 +93,16 @@ func locate(dir string) (where, error) {
 		}
 		return decide(cfg, filepath.Join(wd, filepath.FromSlash(folder)))
 	}
-	return decide(cfg, filepath.Join(wd, "taxonomy"))
+	for _, name := range []string{"taxonomy", DefaultTaxonomy} {
+		if dir := filepath.Join(wd, name); exists(filepath.Join(dir, scopeName)) {
+			return decide(cfg, dir)
+		}
+	}
+	return where{}, errf("no %s at %s. Run from the repo root, or pass --taxonomy DIR.", ConfigName, Display(wd))
 }
 
 func decide(cfg, dir string) (where, error) {
-	old := filepath.Join(dir, legacyName)
+	old := filepath.Join(dir, scopeName)
 	switch {
 	case exists(cfg) && exists(old):
 		return where{}, errf("both %s and %s exist, which is a half-done move. Keep %s and delete %s.",
@@ -123,10 +116,15 @@ func decide(cfg, dir string) (where, error) {
 		}
 		return where{config: cfg, dir: dir}, nil
 	case exists(old):
-		return where{config: old, dir: dir, legacy: true}, nil
+		also := ""
+		if name := filepath.Base(dir); name != DefaultTaxonomy {
+			also = " and add `taxonomy: " + name + "` to it"
+		}
+		return where{}, errf("%s is the layout before 1.0, which taxidermist no longer reads. Move it to %s%s.",
+			Display(old), Display(cfg), also)
 	}
-	return where{}, errf("no %s at %s and no %s. Run from the repo root, or pass --taxonomy DIR.",
-		ConfigName, Display(filepath.Dir(cfg)), Display(old))
+	return where{}, errf("no %s at %s. Run from the repo root, or pass --taxonomy DIR.",
+		ConfigName, Display(filepath.Dir(cfg)))
 }
 
 // checkNamed rejects a config whose `taxonomy:` is not the folder it is being loaded
@@ -166,22 +164,15 @@ func readFile(path string, out any) error {
 // the vocabularies have loaded.
 func (s *Schema) loadConfig(w where) ([]rawSegment, error) {
 	var c rawConfig
-	if w.legacy {
-		var old legacyConfig
-		if err := readFile(w.config, &old); err != nil {
-			return nil, err
-		}
-		c = rawConfig(old)
-	} else if err := readFile(w.config, &c); err != nil {
+	if err := readFile(w.config, &c); err != nil {
 		return nil, err
 	}
-	name := filepath.Base(w.config)
 	s.Roots, s.Ungoverned = c.Roots, c.Ungoverned
 	if s.Ungoverned == "" {
 		s.Ungoverned = "error"
 	}
 	if s.Ungoverned != "error" && s.Ungoverned != "report" {
-		return nil, errf("%s sets `ungoverned: %s`; it takes `error` or `report`.", name, s.Ungoverned)
+		return nil, errf("%s sets `ungoverned: %s`; it takes `error` or `report`.", ConfigName, s.Ungoverned)
 	}
 	s.Invocation = strings.TrimSpace(c.Invocation)
 	if s.Invocation == "" {
@@ -238,7 +229,7 @@ func (s *Schema) loadSegments(segments []rawSegment) error {
 	for i, r := range segments {
 		seg, err := s.segment(r)
 		if err != nil {
-			return errf("%s segment %d: %v", s.ConfigFile, i+1, err)
+			return errf("%s segment %d: %v", ConfigName, i+1, err)
 		}
 		s.Segments = append(s.Segments, seg)
 	}
@@ -306,7 +297,7 @@ func (s *Schema) segment(r rawSegment) (*Segment, error) {
 func (s *Schema) GovernedRoots() ([]string, error) {
 	if len(s.Roots) == 0 {
 		return nil, errf("%s declares no roots, so nothing would be checked. "+
-			"List the directories or files this schema governs, relative to %s.", s.ConfigFile, Display(s.Base))
+			"List the directories or files this schema governs, relative to %s.", ConfigName, Display(s.Base))
 	}
 	var out, missing []string
 	for _, r := range s.Roots {
@@ -319,7 +310,7 @@ func (s *Schema) GovernedRoots() ([]string, error) {
 	}
 	if len(missing) > 0 {
 		return nil, errf("%s lists %s, which do not exist under %s. Fix the path or drop the root.",
-			s.ConfigFile, strings.Join(missing, ", "), Display(s.Base))
+			ConfigName, strings.Join(missing, ", "), Display(s.Base))
 	}
 	return out, nil
 }

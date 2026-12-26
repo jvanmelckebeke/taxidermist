@@ -55,16 +55,17 @@ func TestBothConfigsIsAHalfDoneMove(t *testing.T) {
 	}
 }
 
-func TestTheOldScopeYAMLLoadsAsLegacy(t *testing.T) {
+func TestAFolderWithOnlyAScopeYAMLIsRefused(t *testing.T) {
 	dir := testutil.CopyExample(t)
 	_ = os.Remove(filepath.Join(dir, ".taxidermist.yaml"))
 	testutil.Write(t, dir, ".taxidermist/scope.yaml", "roots: [notes]\n")
-	s, err := schema.Load(filepath.Join(dir, ".taxidermist"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !s.Legacy || s.Base != dir {
-		t.Errorf("Legacy = %v, Base = %s", s.Legacy, s.Base)
+	t.Chdir(dir)
+	for _, folder := range []string{".taxidermist", ""} {
+		_, err := schema.Load(folder)
+		if err == nil || !strings.Contains(err.Error(), ".taxidermist/scope.yaml is the layout before 1.0") ||
+			strings.Contains(err.Error(), "add `taxonomy:") {
+			t.Errorf("Load(%q): err = %v", folder, err)
+		}
 	}
 }
 

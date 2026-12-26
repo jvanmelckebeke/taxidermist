@@ -52,7 +52,6 @@ var rules = map[string]rule{
 	"reference":      scalarRule(),
 	"reference_type": scalarRule(),
 	"members":        scalarRule(),
-	"leaf_only":      scalarRule(),
 	"schema": {at: atValue, where: "on a value; a map's key is a string",
 		with: "`value: object` or `value: map`, alone or in a union",
 		fits: func(f *field) bool { return value.Allows(f.Value, "object") || value.Allows(f.Value, "map") }},

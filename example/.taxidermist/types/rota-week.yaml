@@ -12,7 +12,7 @@ fields:
     guidance: The ISO week, as `2026-W27`.
   team:
     value: str
-    reference: config/teams.yaml
+    vocabulary: team
     guidance: The team on call that week.
   person:
     value: str

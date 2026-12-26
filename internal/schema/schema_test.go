@@ -60,15 +60,22 @@ func TestLoadErrors(t *testing.T) {
 		{"path stem from an optional field", "types/x.yaml", "required: [type]\noptional: [k]\npath: x/{k}\n", "not required"},
 		{"path folder placeholder undeclared", "types/x.yaml", "required: [type, k]\npath: x/{kind}/{k}\n", "`path: x/{kind}/{k}` fills `{kind}`"},
 		{"reference_type without reference", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference_type: person}\n", "goes with a `reference:` to pages"},
-		{"reference_type on a YAML reference", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: config/teams.yaml, reference_type: person}\n", "goes with a `reference:` to pages"},
+		{"reference_type on a glob", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: config/*.yaml, reference_type: person}\n", "goes with a `reference:` to pages"},
 		{"reference_type naming no doctype", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: people, reference_type: nobody}\n", "`reference_type: nobody`, which is no page doctype"},
 		{"reference_type naming a YAML doctype", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: people, reference_type: site}\n", "which is no page doctype"},
 		{"members without reference", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, members: skills}\n", "goes with a `reference:` to pages"},
-		{"members on a YAML reference", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: config/teams.yaml, members: skills}\n", "goes with a `reference:` to pages"},
-		{"leaf_only without children", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, leaf_only: true, definitions: {a: b}}\n", "goes with `children:`"},
-		{"leaf_only on a node without children", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, definitions: {a: {means: b, leaf_only: true}}}\n", "`leaf_only:` on `a`, which has no `children:`"},
-		{"children key with the separator", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, definitions: {a: {means: b, children: {'c::d': e}}}}\n", "containing `::`"},
-		{"empty definition key", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, definitions: {a: {means: b, children: {'': e}}}}\n", "an empty definition key"},
+		{"members on a glob", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: config/*.yaml, members: skills}\n", "goes with a `reference:` to pages"},
+		{"children", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, definitions: {a: {means: b, children: {c: d}}}}\n", "`children:` was dropped in 1.0; list each full path"},
+		{"leaf_only on a field", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, leaf_only: true, definitions: {a: b}}\n", "`leaf_only:` was dropped in 1.0"},
+		{"leaf_only on a definition", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, definitions: {a: {means: b, leaf_only: true}}}\n", "`leaf_only:` was dropped in 1.0"},
+		{"children in a vocabulary", "vocabularies/v.yaml", "definitions: {a: {means: b, children: {c: d}}}\n", "`children:` was dropped in 1.0"},
+		{"reference to one YAML file", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: config/teams.yaml}\n", "Name a vocabulary with `from: config/teams.yaml`"},
+		{"map key reference to one YAML file", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: map, key: {reference: config/teams.yml}}\n", "dropped in 1.0"},
+		{"reference beside definitions", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: people, definitions: {a: b}}\n", "both `reference:` and `definitions:`"},
+		{"reference beside vocabulary", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, reference: people, vocabulary: topic}\n", "both `reference:` and `vocabulary:`"},
+		{"map key that is no string", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: map, key: {value: int}}\n", "A map's key is always a string"},
+		{"type key that is no string", "types/x.yaml", "files: config/x.yaml\nshape: map\nkey: {value: str|int}\n", "A map's key is always a string"},
+		{"empty definition key", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, definitions: {'': e}}\n", "an empty definition key"},
 		{"shape without files", "types/x.yaml", "shape: map\n", "go with `files:`"},
 		{"unknown shape", "types/x.yaml", "files: config/x.yaml\nshape: tree\n", "it takes fields, map, list"},
 		{"key off a map", "types/x.yaml", "files: config/x.yaml\nkey: {pattern: x}\n", "`shape: fields`"},
@@ -293,11 +300,7 @@ func TestATypoInABundleFileFailsTheLoad(t *testing.T) {
 		tax := filepath.Join(dir, ".taxidermist")
 		body := c.body
 		if body == "" {
-			// The old layout: the config is scope.yaml inside the folder.
-			if err := os.Remove(filepath.Join(dir, ".taxidermist.yaml")); err != nil {
-				t.Fatal(err)
-			}
-			rel, body = "scope.yaml", "roots: [notes]\nexempt: []\n"
+			rel, body = "../.taxidermist.yaml", "roots: [notes]\nexempt: []\n"
 		}
 		testutil.Write(t, tax, rel, body)
 		if _, err := schema.Load(tax); err == nil || !strings.Contains(err.Error(), c.want) {

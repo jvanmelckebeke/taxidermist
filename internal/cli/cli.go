@@ -22,8 +22,7 @@ const usage = `taxidermist: keep markdown frontmatter and YAML files to a declar
 The config is .taxidermist.yaml in the working directory. It names the schema folder
 (taxonomy:, default .taxidermist), the docs folder (docs:, default <schema>/format), the
 governed roots and the rest. The schema folder holds traits.yaml, singletons.yaml,
-exempt.yaml, vocabularies/ and one types/<doctype>.yaml per doctype. A schema folder
-with the old scope.yaml inside still works, and prints a hint to move it.
+exempt.yaml, vocabularies/ and one types/<doctype>.yaml per doctype.
 
 Usage:
   taxidermist check [FILE ...]   check frontmatter and YAML files against the schema (default: every governed root)
@@ -99,10 +98,6 @@ func load(dir string, stderr io.Writer) (*schema.Schema, bool) {
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return nil, false
-	}
-	if s.Legacy {
-		_, _ = fmt.Fprintf(stderr, "%s/%s is the old layout; see the README's Config file section\n",
-			schema.Display(s.Dir), s.ConfigFile)
 	}
 	return s, true
 }

@@ -1,5 +1,5 @@
 # Runs on the tag that Gitea's publish.yml pushes and the push mirror brings over, and
-# turns it into the GitHub release that action.yml and scripts/install.sh download.
+# turns it into the GitHub release that other repos download the binary from.
 name: release
 
 on:

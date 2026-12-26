@@ -171,8 +171,8 @@ func describe(f spec.Field, req string) []string {
 		L = append(L, "", excludesLine(f.Excludes))
 	}
 	if s.Map != nil && s.Map.Key != nil {
-		if rule := keyRule(s.Map.Key); rule != "" {
-			L = append(L, "", "Each key "+rule+".")
+		if line := eachKey(s.Map.Key); line != "" {
+			L = append(L, "", line)
 		}
 	}
 	return append(append(L, fieldValues(s)...), "")
@@ -200,7 +200,7 @@ func fieldValues(s *spec.Spec) []string {
 	}
 	rules := scalarRules(s)
 	if ref := rules.Ref; ref != nil {
-		if ref.Form == spec.Files || ref.Form == spec.Keys {
+		if ref.Form == spec.Files {
 			return []string{"", "Values: any " + refTarget(ref) + ". Checked, so a name that is not one is a fault."}
 		}
 		by := "by its filename without `.md`"
@@ -332,15 +332,12 @@ func joinAnd(xs []string) string {
 
 // refTarget names what a `reference:` resolves against, linked: the pages anywhere
 // under a directory, for `<dir>/*` the directories directly under it that hold an
-// index.md, the top-level keys of a YAML file, or the extensionless paths a YAML glob matches.
+// index.md, or the extensionless paths a YAML glob matches.
 func refTarget(r *spec.Reference) string {
 	ref := r.Path
-	switch r.Form {
-	case spec.Files:
+	if r.Form == spec.Files {
 		root, _ := schema.GlobRoot(ref)
 		return "path of a file matching `" + ref + "`, below [`" + root + "/`](../../" + root + "/) and without its extension"
-	case spec.Keys:
-		return "top-level key of [`" + ref + "`](../../" + ref + ")"
 	}
 	typed := ""
 	if r.Type != "" {

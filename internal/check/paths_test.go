@@ -459,59 +459,18 @@ fields:
   kind:
     value: str
     definitions:
-      books:
-        means: Printed or e-books
-        children:
-          fiction:
-            means: Invented stories
-            children:
-              thriller: Suspense-driven plots
-              horror: Fear as the point
-          nonfiction: Factual works
+      books: Printed or e-books
+      books::fiction: Invented stories
       movies: Feature films
 `
 
-func withKinds(leafOnly string) func(string) {
-	return func(dir string) {
-		put(dir, ".taxidermist/types/item.yaml", strings.Replace(kindType, "    value: str\n", "    value: str\n"+leafOnly, 1))
+func TestADefinitionKeyMayHoldTheSeparator(t *testing.T) {
+	set := func(dir string) { put(dir, ".taxidermist/types/item.yaml", kindType) }
+	item := func(kind string) string { return "---\ntype: item\ntitle: i\nkind: \"" + kind + "\"\n---\n" }
+	for _, ok := range []string{"movies", "books", "books::fiction"} {
+		expect(t, faults(t, "notes/x.md", item(ok), set))
 	}
-}
-
-func item(kind string) string {
-	return "---\ntype: item\ntitle: i\nkind: \"" + kind + "\"\n---\n"
-}
-
-func TestAValueIsAPathThroughNestedDefinitions(t *testing.T) {
-	open := withKinds("")
-	for _, ok := range []string{"movies", "books", "books::fiction", "books::fiction::thriller", "books::nonfiction"} {
-		expect(t, faults(t, "notes/x.md", item(ok), open))
-	}
-	for _, bad := range []string{"fiction", "books::thriller", "books::fiction::thriller::x", "movies::fiction", "books::"} {
-		expect(t, faults(t, "notes/x.md", item(bad), open), "value kind")
-	}
-}
-
-func TestLeafOnlyRequiresAPathToALeaf(t *testing.T) {
-	leaf := withKinds("    leaf_only: true\n")
-	expect(t, faults(t, "notes/x.md", item("books::fiction::horror"), leaf))
-	expect(t, faults(t, "notes/x.md", item("movies"), leaf))
-	expect(t, faults(t, "notes/x.md", item("books::fiction"), leaf), "value kind")
-
-	f := checked(t, "notes/x.md", item("books"), leaf)
-	want := "allowed: books::fiction::horror \u00b7 books::fiction::thriller \u00b7 books::nonfiction \u00b7 movies"
-	if len(f) != 1 || f[0].Why != want {
-		t.Errorf("faults = %+v", f)
-	}
-}
-
-func TestANodeOverridesLeafOnly(t *testing.T) {
-	set := func(dir string) {
-		put(dir, ".taxidermist/types/item.yaml", strings.Replace(
-			strings.Replace(kindType, "    value: str\n", "    value: str\n    leaf_only: true\n", 1),
-			"            means: Invented stories\n", "            means: Invented stories\n            leaf_only: false\n", 1))
-	}
-	expect(t, faults(t, "notes/x.md", item("books::fiction"), set))
-	expect(t, faults(t, "notes/x.md", item("books"), set), "value kind")
+	expect(t, faults(t, "notes/x.md", item("fiction"), set), "value kind")
 }
 
 func TestMembersComeOnlyFromPagesOfTheReferenceType(t *testing.T) {

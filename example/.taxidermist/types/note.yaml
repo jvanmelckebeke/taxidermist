@@ -41,15 +41,11 @@ fields:
     guidance: Who reviewed it, as a person (`alice`) or as the skill they reviewed it for (`alice::go`).
   source:
     value: str
-    guidance: Where the note came from, as a path through the layers below. A path may stop at any layer.
+    guidance: Where the note came from, as a path with its parts joined by `::`.
     definitions:
-      books:
-        means: Printed or e-books.
-        children:
-          fiction:
-            means: Invented stories.
-            children:
-              thriller: Suspense-driven plots.
-              horror: Fear as the point.
-          nonfiction: Factual works.
+      books: Printed or e-books.
+      books::fiction: Invented stories.
+      books::fiction::thriller: Suspense-driven plots.
+      books::fiction::horror: Fear as the point.
+      books::nonfiction: Factual works.
       movies: Feature films.

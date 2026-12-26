@@ -74,7 +74,7 @@ func stagedFiles(s *schema.Schema, stderr io.Writer) (staged []string, taxChange
 		_, _ = fmt.Fprintln(stderr, "taxidermist hook:", err)
 		return nil, false, false
 	}
-	config := filepath.Join(s.Base, s.ConfigFile)
+	config := filepath.Join(s.Base, schema.ConfigName)
 	for _, name := range strings.Split(out, "\x00") {
 		if name == "" {
 			continue
