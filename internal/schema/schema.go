@@ -99,6 +99,7 @@ func Load(dir string) (*Schema, error) {
 		s.loadTraits,
 		s.loadSingletons,
 		s.loadTypes,
+		s.buildTrees,
 		s.checkReferenceTypes,
 		s.checkSources,
 	}

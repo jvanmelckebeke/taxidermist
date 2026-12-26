@@ -3,11 +3,10 @@ package frontmatter
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"unicode/utf8"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/jvanmelckebeke/taxidermist/internal/value"
 )
@@ -40,16 +39,23 @@ func Block(text string) (block string, opened bool, err error) {
 }
 
 // Parse reads a block of YAML. It returns nil for an empty block or one that holds
-// something other than a mapping.
+// something other than a mapping. A repeated key is an error, since a reader of the
+// page can't get at any of it.
 func Parse(block string) (*value.Mapping, error) {
-	var root yaml.Node
-	if err := yaml.Unmarshal([]byte(block), &root); err != nil {
+	doc, repeats, err := value.Decode([]byte(block))
+	if err != nil {
 		return nil, err
 	}
-	if len(root.Content) == 0 || root.Content[0].Kind != yaml.MappingNode {
+	m, ok := doc.(*value.Mapping)
+	if !ok {
 		return nil, nil
 	}
-	return value.MappingOf(root.Content[0])
+	if len(repeats) > 0 {
+		r := repeats[0]
+		// The block starts on the file's second line.
+		return nil, fmt.Errorf("the key `%s` is defined on line %d and again on line %d", r.Path, r.First+1, r.Again+1)
+	}
+	return m, nil
 }
 
 // Read parses a file's frontmatter. It returns nil when the file has no block, is not

@@ -1,4 +1,4 @@
-// Package value names, prints and type-checks the Go values yaml.v3 decodes YAML into.
+// Package value decodes YAML, and names, prints and type-checks the values it holds.
 package value
 
 import (
@@ -26,7 +26,7 @@ func TypeName(v any) string {
 		return "date"
 	case []any:
 		return "list"
-	case map[string]any, map[any]any:
+	case map[string]any, map[any]any, *Mapping:
 		return "object"
 	}
 	return fmt.Sprintf("%T", v)
@@ -35,7 +35,7 @@ func TypeName(v any) string {
 // IsScalar is true for anything that is not a list or a mapping.
 func IsScalar(v any) bool {
 	switch v.(type) {
-	case []any, map[string]any, map[any]any:
+	case []any, map[string]any, map[any]any, *Mapping:
 		return false
 	}
 	return true
@@ -81,6 +81,8 @@ func Text(v any) string {
 			parts[i] = k + ": " + Text(x[k])
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
+	case *Mapping:
+		return Text(x.Fields)
 	case map[any]any:
 		m := make(map[string]any, len(x))
 		for k, val := range x {

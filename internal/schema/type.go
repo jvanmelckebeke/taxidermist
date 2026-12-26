@@ -1,12 +1,14 @@
 package schema
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
 
+	"github.com/jvanmelckebeke/taxidermist/internal/spec"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -34,6 +36,7 @@ type Type struct {
 	Values       *Field            `yaml:"values"`     // `shape: map` only: what each entry is, when it is not a field set
 	Fields       Ordered[*Field]   `yaml:"fields"`
 	Resolved     map[string]*Field `yaml:"-"` // own fields, then singletons, then traits
+	Root         *spec.Spec        `yaml:"-"` // what a page's frontmatter or a YAML file's top level must be
 }
 
 func (t *Type) UnmarshalYAML(n *yaml.Node) error {
@@ -50,6 +53,9 @@ func (t *Type) UnmarshalYAML(n *yaml.Node) error {
 	}
 	*t = Type(raw.plain)
 	for i, f := range raw.RequiredWhen.Keys {
+		if slices.Contains(raw.RequiredWhen.Keys[:i], f) {
+			return fmt.Errorf("line %d: `required_when:` names `%s` twice; a field takes one condition", n.Line, f)
+		}
 		t.RequiredWhen = append(t.RequiredWhen, Condition{Field: f, When: raw.RequiredWhen.Vals[i]})
 	}
 	return nil
