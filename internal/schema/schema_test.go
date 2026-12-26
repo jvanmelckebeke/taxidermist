@@ -31,6 +31,7 @@ func TestLoadErrors(t *testing.T) {
 		{"definitions and vocabulary", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, vocabulary: topic, definitions: {a: b}}\n", "both `definitions:` and `vocabulary:`"},
 		{"bad ungoverned", ".taxidermist.yaml", "roots: [notes]\nungoverned: ignore\n", "takes `error` or `report`"},
 		{"vocabulary without definitions", "vocabularies/v.yaml", "requires_date: false\n", "no `definitions:` mapping"},
+		{"schema on a scalar", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, schema: {a: {value: str}}}\n", "goes with `value: object`"},
 		{"typo in a vocabulary", "vocabularies/v.yaml", "values: [a]\n", "unknown key `values`"},
 		{"unparseable", "traits.yaml", "traits: [\n", "traits.yaml"},
 		{"typo in a field spec", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, defintions: {a: b}}\n", "unknown key `defintions`"},
@@ -255,16 +256,17 @@ func TestRequiresDateVocabulary(t *testing.T) {
 }
 
 func TestATypoInABundleFileFailsTheLoad(t *testing.T) {
-	for rel, body := range map[string]string{
-		"traits.yaml":             "trait: {}\n",
-		"singletons.yaml":         "field: {}\n",
-		"exempt.yaml":             "exempt:\n- paths: a/**\n  omits: [topic]\n",
-		"vocabularies/topic.yaml": "definitions: {a: b}\nrequire_date: true\n",
-		"types/x.yaml":            "fields:\n  a:\n    value: str|strng\n",
-		"../.taxidermist.yaml":    "",
+	for rel, c := range map[string]struct{ body, want string }{
+		"traits.yaml":             {"trait: {}\n", "unknown key `trait`"},
+		"singletons.yaml":         {"field: {}\n", "unknown key `field`"},
+		"exempt.yaml":             {"exempt:\n- paths: a/**\n  omits: [topic]\n", "unknown key `omits`"},
+		"vocabularies/topic.yaml": {"definitions: {a: b}\nrequire_date: true\n", "unknown key `require_date`"},
+		"types/x.yaml":            {"fields:\n  a:\n    value: str|strng\n", "`value: str|strng`"},
+		"../.taxidermist.yaml":    {"", "unknown key `exempt`"},
 	} {
 		dir := testutil.CopyExample(t)
 		tax := filepath.Join(dir, ".taxidermist")
+		body := c.body
 		if body == "" {
 			// The old layout: the config is scope.yaml inside the folder.
 			if err := os.Remove(filepath.Join(dir, ".taxidermist.yaml")); err != nil {
@@ -273,8 +275,8 @@ func TestATypoInABundleFileFailsTheLoad(t *testing.T) {
 			rel, body = "scope.yaml", "roots: [notes]\nexempt: []\n"
 		}
 		testutil.Write(t, tax, rel, body)
-		if _, err := schema.Load(tax); err == nil {
-			t.Errorf("%s: loaded", rel)
+		if _, err := schema.Load(tax); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", rel, err, c.want)
 		}
 	}
 }
