@@ -22,6 +22,16 @@ func loadWith(t *testing.T, rel, body string) error {
 	return err
 }
 
+// defs are the values a doctype's field takes.
+func defs(s *schema.Schema, doctype, field string) []schema.Def {
+	for _, f := range s.Types[doctype].DoctypeFields().List {
+		if f.Name == field {
+			return f.Spec.Scalar.Values.Defs
+		}
+	}
+	return nil
+}
+
 func TestLoadErrors(t *testing.T) {
 	cases := []struct{ name, rel, body, want string }{
 		{"unknown trait", "types/x.yaml", "traits: [nope]\nrequired: [type]\n", "unknown trait `nope`"},
@@ -67,6 +77,8 @@ func TestLoadErrors(t *testing.T) {
 		{"type values and fields", "types/x.yaml", "files: config/x.yaml\nshape: map\nvalues: {value: str}\nrequired: [f]\nfields:\n  f: {value: str}\n", "but it has `required:`, `fields:`."},
 		{"type values and a singleton", "types/meeting.yaml", "files: config/x.yaml\nshape: map\nvalues: {value: str}\n", "singletons.yaml"},
 		{"type values with excludes", "types/x.yaml", "files: config/x.yaml\nshape: map\nvalues: {value: str, excludes: f}\n", "has `excludes:`"},
+		{"excludes on a nested map's values", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: map, values: {value: str, excludes: g}}\n", "`excludes:` on its `values:`"},
+		{"excludes on a nested map's key", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: map, key: {excludes: g}}\n", "`excludes:` on its `key:`"},
 		{"files outside the repo", "types/x.yaml", "files: ../x.yaml\n", "inside it"},
 		{"files with a directory", "types/x.yaml", "files: config/x.yaml\ndirectory: config\n", "`directory:` places markdown pages"},
 		{"bad pattern", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, pattern: '('}\n", "does not compile"},
@@ -117,10 +129,10 @@ func TestOwnFieldsWinOverSingletonsOverTraits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Types["note"].Resolved["topic"].Enum(); len(got) != 1 || got[0].Key != "only" {
+	if got := defs(s, "note", "topic"); len(got) != 1 || got[0].Key != "only" {
 		t.Errorf("note topic enum = %v", got)
 	}
-	if got := s.Types["Project Plan"].Resolved["topic"].Enum(); len(got) != 4 {
+	if got := defs(s, "Project Plan", "topic"); len(got) != 4 {
 		t.Errorf("Project Plan topic enum = %v", got)
 	}
 }
@@ -193,7 +205,7 @@ func TestFieldDefinitionsTakeTheSameForms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range s.Types["note"].Resolved["status"].Enum() {
+	for _, d := range defs(s, "note", "status") {
 		if d.Key == "draft" && d.Not != "Abandoned; delete those." {
 			t.Errorf("draft = %+v", d)
 		}

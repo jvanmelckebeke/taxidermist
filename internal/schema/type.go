@@ -12,38 +12,71 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Condition makes a field required when every listed field has the listed value.
-type Condition struct {
+// Type is one doctype.
+type Type struct {
+	Doctype     string // the literal `type:` value
+	Slug        string // the file stem, used for the format page name
+	Traits      []string
+	Required    []string
+	Optional    []string
+	Own         []string   // the fields the type file itself defines
+	Conditional []string   // the fields `required_when` names, in its order
+	Directory   string     // where its pages live; `{field}` fills from the page
+	Path        string     // the page's path without `.md`, a template; sets Directory and Stem
+	SlugScope   string     // where a slug must be unique: prefix or directory
+	Stem        string     // the filename part of Path, which a page's stem must equal once filled
+	Files       string     // a path glob naming the YAML files of this doctype
+	Root        *spec.Spec // what a page's frontmatter or a YAML file's top level must be
+	file        *typeFile
+}
+
+// DoctypeFields is the level of the tree that holds the doctype's own fields: a whole
+// file, or each entry or item of one. Nil when each entry is one value.
+func (t *Type) DoctypeFields() *spec.Fields {
+	r := t.Root
+	switch {
+	case r.Map != nil:
+		r = r.Map.Value
+	case r.List != nil:
+		r = r.List
+	}
+	if r.Fields == nil || r.Fields.Of == "" {
+		return nil
+	}
+	return r.Fields
+}
+
+// condition makes a field required when every listed field has the listed value.
+type condition struct {
 	Field string
 	When  Ordered[any]
 }
 
-// Type is one doctype.
-type Type struct {
-	Doctype      string            `yaml:"type"` // the literal `type:` value; defaults to the slug
-	Slug         string            `yaml:"-"`    // the file stem, used for the format page name
-	Traits       []string          `yaml:"traits"`
-	Required     []string          `yaml:"required"`
-	Optional     []string          `yaml:"optional"`
-	RequiredWhen []Condition       `yaml:"-"`
-	Directory    string            `yaml:"directory"`  // where its pages live; `{field}` fills from the page
-	Path         string            `yaml:"path"`       // the page's path without `.md`, a template; sets Directory and Stem
-	SlugScope    string            `yaml:"slug_scope"` // where a slug must be unique: prefix (default) or directory
-	Stem         string            `yaml:"-"`          // the filename part of Path, which a page's stem must equal once filled
-	Files        string            `yaml:"files"`      // a path glob naming the YAML files of this doctype
-	Shape        string            `yaml:"shape"`      // a YAML file's top level: fields, map or list
-	Key          *Field            `yaml:"key"`        // `shape: map` only: what each top-level key must be
-	Values       *Field            `yaml:"values"`     // `shape: map` only: what each entry is, when it is not a field set
-	Fields       Ordered[*Field]   `yaml:"fields"`
-	Resolved     map[string]*Field `yaml:"-"` // own fields, then singletons, then traits
-	Root         *spec.Spec        `yaml:"-"` // what a page's frontmatter or a YAML file's top level must be
+// typeFile is a types/<slug>.yaml as written.
+type typeFile struct {
+	Doctype      string          `yaml:"type"` // defaults to the slug
+	Traits       []string        `yaml:"traits"`
+	Required     []string        `yaml:"required"`
+	Optional     []string        `yaml:"optional"`
+	RequiredWhen []condition     `yaml:"-"`
+	Directory    string          `yaml:"directory"`
+	Path         string          `yaml:"path"`
+	SlugScope    string          `yaml:"slug_scope"`
+	Files        string          `yaml:"files"`
+	Shape        string          `yaml:"shape"`  // a YAML file's top level: fields, map or list
+	Key          *field          `yaml:"key"`    // `shape: map` only: what each top-level key must be
+	Values       *field          `yaml:"values"` // `shape: map` only: what each entry is, when it is not a field set
+	Fields       Ordered[*field] `yaml:"fields"`
+
+	stem     string
+	resolved map[string]*field // own fields, then singletons, then traits
 }
 
-func (t *Type) UnmarshalYAML(n *yaml.Node) error {
+func (t *typeFile) UnmarshalYAML(n *yaml.Node) error {
 	if err := strict(n, "a type file", "type", "traits", "required", "optional", "required_when", "directory", "path", "slug_scope", "files", "shape", "key", "values", "fields"); err != nil {
 		return err
 	}
-	type plain Type
+	type plain typeFile
 	var raw struct {
 		plain        `yaml:",inline"`
 		RequiredWhen Ordered[Ordered[any]] `yaml:"required_when"`
@@ -51,12 +84,12 @@ func (t *Type) UnmarshalYAML(n *yaml.Node) error {
 	if err := n.Decode(&raw); err != nil {
 		return err
 	}
-	*t = Type(raw.plain)
+	*t = typeFile(raw.plain)
 	for i, f := range raw.RequiredWhen.Keys {
 		if slices.Contains(raw.RequiredWhen.Keys[:i], f) {
 			return fmt.Errorf("`required_when:` names `%s` twice; a field takes one condition", f)
 		}
-		t.RequiredWhen = append(t.RequiredWhen, Condition{Field: f, When: raw.RequiredWhen.Vals[i]})
+		t.RequiredWhen = append(t.RequiredWhen, condition{Field: f, When: raw.RequiredWhen.Vals[i]})
 	}
 	return nil
 }
@@ -71,12 +104,14 @@ var SlugScopes = []string{"prefix", "directory"}
 func (t *Type) IsYAML() bool { return t.Files != "" }
 
 // Declared is every field the doctype may carry.
-func (t *Type) Declared() map[string]bool {
+func (t *Type) Declared() map[string]bool { return declared(t.Required, t.Optional) }
+
+func declared(required, optional []string) map[string]bool {
 	out := map[string]bool{}
-	for _, n := range t.Required {
+	for _, n := range required {
 		out[n] = true
 	}
-	for _, n := range t.Optional {
+	for _, n := range optional {
 		out[n] = true
 	}
 	return out
@@ -97,43 +132,50 @@ func (s *Schema) loadTypes() error {
 func (s *Schema) loadType(file string) error {
 	slug := strings.TrimSuffix(filepath.Base(file), ".yaml")
 	rel := "types/" + filepath.Base(file)
-	t := &Type{}
-	if err := read(s.Dir, rel, t); err != nil {
+	f := &typeFile{}
+	if err := read(s.Dir, rel, f); err != nil {
 		return err
 	}
-	t.Slug = slug
-	if t.Doctype == "" {
-		t.Doctype = slug
+	if f.Doctype == "" {
+		f.Doctype = slug
 	}
-	t.Resolved = map[string]*Field{}
-	if other, dup := s.Types[t.Doctype]; dup {
-		return errf("types/%s.yaml and %s both declare `type: %s`.", other.Slug, rel, t.Doctype)
+	f.resolved = map[string]*field{}
+	if other, dup := s.Types[f.Doctype]; dup {
+		return errf("types/%s.yaml and %s both declare `type: %s`.", other.Slug, rel, f.Doctype)
 	}
-	if err := t.checkPath(rel); err != nil {
+	if err := f.checkPath(rel); err != nil {
 		return err
 	}
-	if err := t.checkDirectory(rel); err != nil {
+	if err := f.checkDirectory(rel); err != nil {
 		return err
 	}
-	if err := t.checkSlugScope(rel); err != nil {
+	if err := f.checkSlugScope(rel); err != nil {
 		return err
 	}
-	if err := s.checkFiles(t, rel); err != nil {
+	if err := s.checkFiles(f, rel); err != nil {
 		return err
 	}
-	for i, name := range t.Fields.Keys {
-		f := t.Fields.Vals[i]
-		f.Name = name
-		if err := s.bind(f, rel); err != nil {
+	for i, name := range f.Fields.Keys {
+		own := f.Fields.Vals[i]
+		own.Name = name
+		if err := s.bind(own, rel); err != nil {
 			return err
 		}
 	}
 
-	if err := s.compose(t, rel); err != nil {
+	if err := s.compose(f, rel); err != nil {
 		return err
 	}
-	if err := t.checkValues(rel); err != nil {
+	if err := f.checkValues(rel); err != nil {
 		return err
+	}
+	t := &Type{
+		Doctype: f.Doctype, Slug: slug, Traits: f.Traits, Required: f.Required, Optional: f.Optional,
+		Own: f.Fields.Keys, Directory: f.Directory, Path: f.Path, SlugScope: f.SlugScope, Stem: f.stem,
+		Files: f.Files, file: f,
+	}
+	for _, c := range f.RequiredWhen {
+		t.Conditional = append(t.Conditional, c.Field)
 	}
 	s.Types[t.Doctype] = t
 	return nil
@@ -141,8 +183,8 @@ func (s *Schema) loadType(file string) error {
 
 // compose resolves every field the doctype carries: its traits' fields, then the
 // singletons that apply to it, then its own, each later one winning.
-func (s *Schema) compose(t *Type, rel string) error {
-	declared := t.Declared()
+func (s *Schema) compose(t *typeFile, rel string) error {
+	allowed := declared(t.Required, t.Optional)
 	for _, name := range t.Traits {
 		tr := s.Trait(name)
 		if tr == nil {
@@ -153,8 +195,8 @@ func (s *Schema) compose(t *Type, rel string) error {
 			return errf("%s composes unknown trait `%s`. traits.yaml has %s.", rel, name, strings.Join(known, ", "))
 		}
 		var missing []string
-		for _, f := range tr.Fields {
-			if !declared[f.Name] {
+		for _, f := range tr.specs {
+			if !allowed[f.Name] {
 				missing = append(missing, f.Name)
 			}
 		}
@@ -164,21 +206,22 @@ func (s *Schema) compose(t *Type, rel string) error {
 				"or drop the trait: a trait list that omits its own fields cannot be trusted to mean what it says.",
 				rel, name, strings.Join(missing, ", "))
 		}
-		for _, f := range tr.Fields {
-			t.Resolved[f.Name] = f
+		for _, f := range tr.specs {
+			t.resolved[f.Name] = f
 			s.own(f.Name, t.Doctype)
 		}
 	}
-	for _, f := range s.Singletons {
-		for _, d := range f.AppliesTo {
+	for _, single := range s.Singletons {
+		for _, d := range single.AppliesTo {
 			if d == t.Doctype {
-				t.Resolved[f.Name] = f
+				f := single.spec
+				t.resolved[f.Name] = f
 				s.own(f.Name, t.Doctype)
 			}
 		}
 	}
 	for _, f := range t.Fields.Vals {
-		t.Resolved[f.Name] = f
+		t.resolved[f.Name] = f
 		s.own(f.Name, t.Doctype)
 	}
 	return nil
@@ -203,7 +246,7 @@ func DirectoryPrefix(pattern string) string {
 
 // checkDirectory rejects a `directory:` placeholder naming a field the doctype never
 // carries, which would otherwise drop out of the path and check nothing.
-func (t *Type) checkDirectory(rel string) error {
+func (t *typeFile) checkDirectory(rel string) error {
 	if t.Directory == "" {
 		return nil
 	}
@@ -214,12 +257,12 @@ func (t *Type) checkDirectory(rel string) error {
 	if t.Path != "" {
 		key, pattern = "path", t.Path
 	}
-	declared := t.Declared()
+	allowed := declared(t.Required, t.Optional)
 	for _, c := range t.RequiredWhen {
-		declared[c.Field] = true
+		allowed[c.Field] = true
 	}
 	for _, m := range Placeholder.FindAllStringSubmatch(pattern, -1) {
-		if !declared[m[1]] {
+		if !allowed[m[1]] {
 			return errf("%s: `%s: %s` fills `{%s}` from a field the doctype does not declare.", rel, key, pattern, m[1])
 		}
 	}
@@ -228,7 +271,7 @@ func (t *Type) checkDirectory(rel string) error {
 
 // checkSlugScope rejects a `slug_scope:` outside its values, or on a doctype with no
 // folder to scope it to.
-func (t *Type) checkSlugScope(rel string) error {
+func (t *typeFile) checkSlugScope(rel string) error {
 	if t.SlugScope == "" {
 		t.SlugScope = "prefix"
 		return nil
@@ -245,7 +288,7 @@ func (t *Type) checkSlugScope(rel string) error {
 // checkPath splits a `path:` template into the directory rule and the stem template.
 // The stem may only name fields the page must carry, since an absent one would leave
 // the filename unchecked.
-func (t *Type) checkPath(rel string) error {
+func (t *typeFile) checkPath(rel string) error {
 	if t.Path == "" {
 		return nil
 	}
@@ -281,13 +324,13 @@ func (t *Type) checkPath(rel string) error {
 				"An absent field would leave the filename unchecked.", rel, t.Path, m[1])
 		}
 	}
-	t.Directory, t.Stem = dir, stem
+	t.Directory, t.stem = dir, stem
 	return nil
 }
 
 // checkFiles validates the keys that only a YAML doctype takes.
-func (s *Schema) checkFiles(t *Type, rel string) error {
-	if !t.IsYAML() {
+func (s *Schema) checkFiles(t *typeFile, rel string) error {
+	if t.Files == "" {
 		if t.Shape != "" || t.Key != nil || t.Values != nil {
 			return errf("%s: `shape:`, `key:` and `values:` go with `files:`; a markdown doctype's shape is its frontmatter.", rel)
 		}
@@ -331,7 +374,7 @@ func (s *Schema) checkFiles(t *Type, rel string) error {
 
 // checkValues rejects `values:` beside anything that gives the doctype fields,
 // which an entry that is one value cannot carry.
-func (t *Type) checkValues(rel string) error {
+func (t *typeFile) checkValues(rel string) error {
 	if t.Values == nil {
 		return nil
 	}
@@ -351,7 +394,7 @@ func (t *Type) checkValues(rel string) error {
 		}
 	}
 	// What is left can only come from a singleton's `applies_to`.
-	if len(both) == 0 && len(t.Resolved) > 0 {
+	if len(both) == 0 && len(t.resolved) > 0 {
 		both = append(both, "a field of singletons.yaml that applies to it")
 	}
 	if len(both) > 0 {

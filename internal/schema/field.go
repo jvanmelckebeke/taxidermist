@@ -73,22 +73,22 @@ func isMeaning(n *yaml.Node) bool {
 	return false
 }
 
-// Field is a field spec, or a key of an object field's `schema:` or a list's `items:`.
-type Field struct {
+// field is a field spec as written, or a key of an object field's `schema:` or a list's `items:`.
+type field struct {
 	Name        string           `yaml:"-"`
 	Value       string           `yaml:"value"` // a type name or an `a|b` union; empty checks nothing
 	Guidance    string           `yaml:"guidance"`
 	Definitions Ordered[Meaning] `yaml:"definitions"`
 	Vocabulary  string           `yaml:"vocabulary"`
 	Dynamic     bool             `yaml:"dynamic"`
-	Schema      Ordered[*Field]  `yaml:"schema"`         // keys of a `value: object`, or of each value of a `value: map`
-	Items       Ordered[*Field]  `yaml:"items"`          // keys of each mapping in a `value: list`
+	Schema      Ordered[*field]  `yaml:"schema"`         // keys of a `value: object`, or of each value of a `value: map`
+	Items       Ordered[*field]  `yaml:"items"`          // keys of each mapping in a `value: list`
 	Reference   string           `yaml:"reference"`      // a directory of pages, `<dir>/*`, a YAML file whose top-level keys are the values, or a YAML glob such as `repos/*/*.yaml`, whose matched files' paths below the glob's root, extension removed, are the values
 	RefType     string           `yaml:"reference_type"` // the `type:` a referenced page must declare
 	Members     string           `yaml:"members"`        // a list field of the referenced page; `<slug>::<member>` is a value when the page lists the member there
 	Pattern     string           `yaml:"pattern"`        // a regular expression every scalar value matches
-	Key         *Field           `yaml:"key"`            // a `value: map`'s keys
-	Values      *Field           `yaml:"values"`         // a `value: map`'s values, when they are not mappings with a `schema:`
+	Key         *field           `yaml:"key"`            // a `value: map`'s keys
+	Values      *field           `yaml:"values"`         // a `value: map`'s values, when they are not mappings with a `schema:`
 	Required    bool             `yaml:"required"`       // nested keys only
 	AppliesTo   []string         `yaml:"applies_to"`     // singletons only
 	Excludes    string           `yaml:"excludes"`       // a field whose value this one never repeats
@@ -97,12 +97,12 @@ type Field struct {
 	re          *regexp.Regexp
 }
 
-func (f *Field) UnmarshalYAML(n *yaml.Node) error {
+func (f *field) UnmarshalYAML(n *yaml.Node) error {
 	if err := strict(n, "a field", "value", "guidance", "definitions", "vocabulary", "dynamic",
 		"schema", "items", "reference", "reference_type", "members", "pattern", "key", "values", "required", "applies_to", "excludes", "leaf_only"); err != nil {
 		return err
 	}
-	type plain Field
+	type plain field
 	if err := n.Decode((*plain)(f)); err != nil {
 		return err
 	}
@@ -115,19 +115,10 @@ func (f *Field) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
-// Nested is the key block of an object field, of each value of a map, or of a
-// list's items. A union with `object` or `map` and a `schema:` gives the schema.
-func (f *Field) Nested() []*Field {
-	if f.MappingAs() != "" {
-		return f.Schema.Vals
-	}
-	return f.Items.Vals
-}
-
-// MappingAs is how a mapping in this field is read: "object", "map", or "" when the
+// mappingAs is how a mapping in this field is read: "object", "map", or "" when the
 // field has no mapping form. In a union only a `schema:` gives one, and `object` wins
 // over `map`.
-func (f *Field) MappingAs() string {
+func (f *field) mappingAs() string {
 	for _, kind := range []string{"object", "map"} {
 		if f.Value == kind || (len(f.Schema.Vals) > 0 && value.Allows(f.Value, kind)) {
 			return kind
@@ -136,34 +127,17 @@ func (f *Field) MappingAs() string {
 	return ""
 }
 
-// Enum is the field's allowed values: its definitions, or its vocabulary's. Nil when
+// enum is the field's allowed values: its definitions, or its vocabulary's. Nil when
 // the field is free, dynamic, or a reference.
-func (f *Field) Enum() []Def {
+func (f *field) enum() []Def {
 	if f.Dynamic {
 		return nil
 	}
 	return f.defs
 }
 
-// Selectable is the allowed values: Enum without the layers of a `children:` tree
-// that are not values by themselves.
-func (f *Field) Selectable() []Def {
-	var out []Def
-	for _, d := range f.Enum() {
-		if !d.Layer {
-			out = append(out, d)
-		}
-	}
-	return out
-}
-
-// Matches is true when the field has no pattern or text matches it.
-func (f *Field) Matches(text string) bool {
-	return f.re == nil || f.re.MatchString(text)
-}
-
 // bind resolves a field's allowed values, for it and every nested key.
-func (s *Schema) bind(f *Field, where string) error {
+func (s *Schema) bind(f *field, where string) error {
 	if f.Value != "" {
 		for _, alt := range strings.Split(f.Value, "|") {
 			if !slices.Contains(value.Types, strings.TrimSpace(alt)) {
@@ -195,6 +169,15 @@ func (s *Schema) bind(f *Field, where string) error {
 	}
 	if len(f.Items.Keys) > 0 && !value.Allows(f.Value, "list") {
 		return errf("%s: field `%s` has `items:`, which goes with `value: list`, alone or in a union.", where, f.Name)
+	}
+	for _, part := range []struct {
+		key string
+		sub *field
+	}{{"key", f.Key}, {"values", f.Values}} {
+		if part.sub != nil && part.sub.Excludes != "" {
+			return errf("%s: field `%s` has `excludes:` on its `%s:`, which is one value and has no other field to repeat.",
+				where, f.Name, part.key)
+		}
 	}
 	if f.Values != nil && len(f.Schema.Keys) > 0 {
 		return errf("%s: field `%s` has both `values:` and `schema:`. A map's values are one or the other.", where, f.Name)
@@ -253,12 +236,12 @@ func (s *Schema) bind(f *Field, where string) error {
 	if f.Values != nil {
 		f.Values.Name = "values"
 	}
-	for _, sub := range append(append([]*Field(nil), f.Schema.Vals...), f.Items.Vals...) {
+	for _, sub := range append(append([]*field(nil), f.Schema.Vals...), f.Items.Vals...) {
 		if err := s.bind(sub, where+": "+f.Name); err != nil {
 			return err
 		}
 	}
-	for _, sub := range []*Field{f.Key, f.Values} {
+	for _, sub := range []*field{f.Key, f.Values} {
 		if sub == nil {
 			continue
 		}

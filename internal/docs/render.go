@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/jvanmelckebeke/taxidermist/internal/schema"
-	"github.com/jvanmelckebeke/taxidermist/internal/value"
+	"github.com/jvanmelckebeke/taxidermist/internal/spec"
 )
 
 // typePage is one doctype's format page, rendered section by section.
@@ -28,13 +28,28 @@ func render(s *schema.Schema, t *schema.Type) string {
 	return strings.Join(L, "\n")
 }
 
-// spec is a field's spec, or a bare one for a field the doctype lists and nothing
-// describes.
-func (p *typePage) spec(name string) *schema.Field {
-	if f := p.t.Resolved[name]; f != nil {
-		return f
+// field is one of the doctype's fields, with a bare spec for one the doctype lists
+// and nothing describes.
+func (p *typePage) field(name string) spec.Field {
+	out := spec.Field{Name: name}
+	if level := p.t.DoctypeFields(); level != nil {
+		if i := slices.IndexFunc(level.List, func(f spec.Field) bool { return f.Name == name }); i >= 0 {
+			out = level.List[i]
+		}
 	}
-	return &schema.Field{Name: name}
+	if out.Spec == nil {
+		out.Spec = &spec.Spec{}
+	}
+	return out
+}
+
+// entryValue is what each entry of a map is when it is one value rather than the
+// doctype's fields, or nil.
+func (p *typePage) entryValue() *spec.Spec {
+	if m := p.t.Root.Map; m != nil && p.t.DoctypeFields() == nil {
+		return m.Value
+	}
+	return nil
 }
 
 // heading names the doctype, or the files a YAML doctype governs, and says what the
@@ -52,22 +67,22 @@ func (p *typePage) heading() []string {
 		}
 		L = append(L, "Composes "+joinAnd(quoted)+", the field bundles in [../traits.yaml](../traits.yaml).", "")
 	}
-	switch t.Shape {
-	case "map":
+	switch {
+	case t.Root.Map != nil:
 		line := "One entry per top-level key, each with the fields below."
-		if t.Values != nil {
+		if p.entryValue() != nil {
 			line = "One entry per top-level key, each a single value as described below."
 		}
-		if t.Key != nil {
-			if rule := keyRule(t.Key); rule != "" {
+		if k := t.Root.Map.Key; k != nil {
+			if rule := keyRule(k); rule != "" {
 				line += " The key " + rule + "."
 			}
-			if t.Key.Guidance != "" {
-				line += " " + t.Key.Guidance
+			if k.Guidance != "" {
+				line += " " + k.Guidance
 			}
 		}
 		L = append(L, line, "")
-	case "list":
+	case t.Root.List != nil:
 		L = append(L, "A list, one item per entry, each with the fields below.", "")
 	}
 	return L
@@ -87,20 +102,20 @@ func (p *typePage) copyThis() []string {
 		if !p.required[name] {
 			tail = "   # optional"
 		}
-		body = append(body, template(name, p.spec(name), tail, "")...)
+		body = append(body, template(name, p.field(name).Spec, tail, "")...)
 	}
 	L := []string{"## Copy this", "", "```yaml"}
 	switch {
 	case !t.IsYAML():
 		L = append(append(append(L, "---"), body...), "---")
-	case t.Values != nil:
-		L = append(L, template("<name>", t.Values, "", "")...)
-	case t.Shape == "map":
+	case p.entryValue() != nil:
+		L = append(L, template("<name>", p.entryValue(), "", "")...)
+	case t.Root.Map != nil:
 		L = append(L, "<name>:")
 		for _, b := range body {
 			L = append(L, "  "+b)
 		}
-	case t.Shape == "list":
+	case t.Root.List != nil:
 		for i, b := range body {
 			lead := "  "
 			if i == 0 {
@@ -117,8 +132,8 @@ func (p *typePage) copyThis() []string {
 // conditions are the doctype's `required_when` rules and where its pages live.
 func (p *typePage) conditions() []string {
 	var L []string
-	for _, c := range p.t.RequiredWhen {
-		L = append(L, "**`"+c.Field+"` is required only when "+whenText(c.When)+".**", "")
+	for _, name := range p.t.Conditional {
+		L = append(L, "**`"+name+"` is required only when "+whenText(p.field(name).RequiredWhen)+".**", "")
 	}
 	if p.t.Directory != "" || p.t.Stem != "" {
 		L = append(L, whereItLives(p.t), "")
@@ -128,105 +143,98 @@ func (p *typePage) conditions() []string {
 
 // fieldGuide says, for every field, what to put there and which values it takes.
 func (p *typePage) fieldGuide() []string {
-	if v := p.t.Values; v != nil {
-		return append([]string{"## What to put in each entry", ""}, describe("<name>", v, "")...)
+	if v := p.entryValue(); v != nil {
+		return append([]string{"## What to put in each entry", ""}, describe(spec.Field{Name: "<name>", Spec: v}, "")...)
 	}
 	L := []string{"## What to put in each field", ""}
 	for _, name := range p.names {
-		f := p.spec(name)
 		req := "optional"
 		if p.required[name] {
 			req = "required"
 		}
-		L = append(L, describe(name, f, " · "+req)...)
+		L = append(L, describe(p.field(name), " · "+req)...)
 	}
 	return L
 }
 
-// describe is one spec's section of the guide: its type, guidance and values. req
+// describe is one field's section of the guide: its type, guidance and values. req
 // follows the name, such as " · required".
-func describe(name string, f *schema.Field, req string) []string {
-	L := []string{"**`" + name + "`**" + req + " · `" + valueType(f) + "`" + matches(f) + "  "}
-	if f.Guidance != "" {
-		L = append(L, f.Guidance)
+func describe(f spec.Field, req string) []string {
+	s := f.Spec
+	L := []string{"**`" + f.Name + "`**" + req + " · `" + valueType(s) + "`" + matches(s) + "  "}
+	if s.Guidance != "" {
+		L = append(L, s.Guidance)
 	} else {
 		L = append(L, "_No guidance written yet. Add `guidance:` to this field in the schema._")
 	}
 	if f.Excludes != "" {
-		L = append(L, "", "Never repeats `"+f.Excludes+"`. Checked.")
+		L = append(L, "", excludesLine(f.Excludes))
 	}
-	if f.Key != nil {
-		if rule := keyRule(f.Key); rule != "" {
+	if s.Map != nil && s.Map.Key != nil {
+		if rule := keyRule(s.Map.Key); rule != "" {
 			L = append(L, "", "Each key "+rule+".")
 		}
 	}
-	return append(append(L, fieldValues(f)...), "")
+	return append(append(L, fieldValues(s)...), "")
 }
+
+func excludesLine(other string) string { return "Never repeats `" + other + "`. Checked." }
 
 // specs are the doctype's top-level specs with the name each goes by: its fields,
 // or the one `values:` spec.
-func (p *typePage) specs() (names []string, specs []*schema.Field) {
-	if p.t.Values != nil {
-		return []string{"<name>"}, []*schema.Field{p.t.Values}
+func (p *typePage) specs() (names []string, specs []*spec.Spec) {
+	if v := p.entryValue(); v != nil {
+		return []string{"<name>"}, []*spec.Spec{v}
 	}
 	for _, name := range p.names {
-		names, specs = append(names, name), append(specs, p.spec(name))
+		names, specs = append(names, name), append(specs, p.field(name).Spec)
 	}
 	return names, specs
 }
 
 // fieldValues describes what a field holds: its nested keys, a map's values, the
 // pages or keys a reference names, or its allowed values.
-func fieldValues(f *schema.Field) []string {
-	v := schema.SortedKeys(f.Selectable())
-	if sub := f.Nested(); len(sub) > 0 || f.Values != nil {
-		L := []string{""}
-		if f.Values != nil {
-			L = append(L, subKey("each value", f.Values, "")...)
-		}
-		for _, k := range sub {
-			kreq := "optional"
-			if k.Required {
-				kreq = "required"
-			}
-			L = append(L, subKey("`"+k.Name+"`", k, kreq)...)
-		}
-		return L
+func fieldValues(s *spec.Spec) []string {
+	if sub := nested(s); len(sub) > 0 {
+		return append([]string{""}, sub...)
 	}
-	switch {
-	case schema.IsYAMLPath(f.Reference):
-		return []string{"", "Values: any " + refTarget(f) + ". Checked, so a name that is not one is a fault."}
-	case f.Reference != "":
+	rules := scalarRules(s)
+	if ref := rules.Ref; ref != nil {
+		if ref.Form == spec.Files || ref.Form == spec.Keys {
+			return []string{"", "Values: any " + refTarget(ref) + ". Checked, so a name that is not one is a fault."}
+		}
 		by := "by its filename without `.md`"
-		if strings.HasSuffix(f.Reference, "/*") {
+		if ref.Form == spec.Folders {
 			by = "by its directory name"
 		}
 		fault := "a name that resolves to no page is a fault."
-		if f.RefType != "" {
+		if ref.Type != "" {
 			fault = "a name that resolves to no page, or to a page of another type, is a fault."
 		}
-		line := "Values: any " + refTarget(f) + ", " + by + "."
-		if f.Members != "" {
-			line += " `<name>::<member>` also works, where `<member>` is listed under `" + f.Members +
+		line := "Values: any " + refTarget(ref) + ", " + by + "."
+		if ref.Members != "" {
+			line += " `<name>::<member>` also works, where `<member>` is listed under `" + ref.Members +
 				"` in that page's frontmatter."
 			fault = "a name that resolves to no page, or a member the page does not list, is a fault."
-			if f.RefType != "" {
+			if ref.Type != "" {
 				fault = "a name that resolves to no page, or to a page of another type, or a member the page does not list, is a fault."
 			}
 		}
 		return []string{"", line + " Checked, so " + fault}
-	case len(v) > 0:
-		ticked := make([]string, len(v))
-		for i, x := range v {
-			ticked[i] = "`" + x + "`"
-		}
-		end := "."
-		if hasMeanings(f.Enum()) {
-			end = ", defined below."
-		}
-		return []string{"", "Values: " + strings.Join(ticked, " · ") + end}
 	}
-	return nil
+	v := selectable(rules)
+	if len(v) == 0 {
+		return nil
+	}
+	ticked := make([]string, len(v))
+	for i, x := range v {
+		ticked[i] = "`" + x + "`"
+	}
+	end := "."
+	if hasMeanings(rules.Values.Defs) {
+		end = ", defined below."
+	}
+	return []string{"", "Values: " + strings.Join(ticked, " · ") + end}
 }
 
 // meanings is a table per field whose values have definitions.
@@ -234,20 +242,20 @@ func (p *typePage) meanings() []string {
 	var L []string
 	names, specs := p.specs()
 	for i, name := range names {
-		f := specs[i]
-		if len(f.Enum()) == 0 || !hasMeanings(f.Enum()) {
+		values := scalarRules(specs[i]).Values
+		if values == nil || !hasMeanings(values.Defs) {
 			continue
 		}
 		if len(L) == 0 {
 			L = append(L, "## What the values mean", "")
 		}
 		L = append(L, "### `"+name+"`", "")
-		if v := p.s.Vocabularies[f.Vocabulary]; v != nil && v.Source != nil {
-			L = append(L, "Shared vocabulary "+vocabLink(f.Vocabulary)+", read from [`"+v.Source.From+"`](../../"+v.Source.From+").", "")
-		} else if f.Vocabulary != "" {
-			L = append(L, "Shared vocabulary from [../vocabularies/"+f.Vocabulary+".yaml](../vocabularies/"+f.Vocabulary+".yaml).", "")
+		if v := p.s.Vocabularies[values.Vocabulary]; v != nil && v.Source != nil {
+			L = append(L, "Shared vocabulary "+vocabLink(values.Vocabulary)+", read from [`"+v.Source.From+"`](../../"+v.Source.From+").", "")
+		} else if values.Vocabulary != "" {
+			L = append(L, "Shared vocabulary from [../vocabularies/"+values.Vocabulary+".yaml](../vocabularies/"+values.Vocabulary+".yaml).", "")
 		}
-		L = append(L, valuesTable(f.Enum(), f.Vocabulary != "")...)
+		L = append(L, valuesTable(values.Defs, values.Vocabulary != "")...)
 		L = append(L, "")
 	}
 	return L
@@ -262,13 +270,18 @@ func (p *typePage) addingAValue() []string {
 	// A vocabulary read with `from:` takes new values in its data file, not the schema.
 	seen := map[string]bool{}
 	_, specs := p.specs()
-	for _, f := range specs {
-		v := p.s.Vocabularies[f.Vocabulary]
-		if v == nil || v.Source == nil || seen[f.Vocabulary] {
+	for _, sp := range specs {
+		values := scalarRules(sp).Values
+		if values == nil {
 			continue
 		}
-		seen[f.Vocabulary] = true
-		line := "The values of " + vocabLink(f.Vocabulary) + " are the keys of "
+		name := values.Vocabulary
+		v := p.s.Vocabularies[name]
+		if v == nil || v.Source == nil || seen[name] {
+			continue
+		}
+		seen[name] = true
+		line := "The values of " + vocabLink(name) + " are the keys of "
 		if v.Source.At != "" {
 			line += "`" + v.Source.At + "` in "
 		}
@@ -281,26 +294,28 @@ func (p *typePage) addingAValue() []string {
 	return L
 }
 
-func matches(f *schema.Field) string {
-	if f.Pattern == "" {
+func matches(s *spec.Spec) string {
+	re := scalarRules(s).Pattern
+	if re == nil {
 		return ""
 	}
-	return " · matches `" + f.Pattern + "`"
+	return " · matches `" + re.String() + "`"
 }
 
 // keyRule says what a map's key must be, as a predicate: "matches `^x$`".
-func keyRule(k *schema.Field) string {
+func keyRule(k *spec.Spec) string {
 	var parts []string
-	if k.Pattern != "" {
-		parts = append(parts, "matches `"+k.Pattern+"`")
+	rules := scalarRules(k)
+	if rules.Pattern != nil {
+		parts = append(parts, "matches `"+rules.Pattern.String()+"`")
 	}
-	if k.Vocabulary != "" {
-		parts = append(parts, "is a value of "+vocabLink(k.Vocabulary))
-	} else if v := schema.SortedKeys(k.Selectable()); len(v) > 0 {
+	if rules.Values != nil && rules.Values.Vocabulary != "" {
+		parts = append(parts, "is a value of "+vocabLink(rules.Values.Vocabulary))
+	} else if v := selectable(rules); len(v) > 0 {
 		parts = append(parts, "is one of `"+strings.Join(v, "` · `")+"`")
 	}
-	if k.Reference != "" {
-		parts = append(parts, "is a "+refTarget(k))
+	if rules.Ref != nil {
+		parts = append(parts, "is a "+refTarget(rules.Ref))
 	}
 	return joinAnd(parts)
 }
@@ -318,20 +333,21 @@ func joinAnd(xs []string) string {
 // refTarget names what a `reference:` resolves against, linked: the pages anywhere
 // under a directory, for `<dir>/*` the directories directly under it that hold an
 // index.md, the top-level keys of a YAML file, or the extensionless paths a YAML glob matches.
-func refTarget(f *schema.Field) string {
-	ref := f.Reference
-	if schema.IsYAMLGlob(ref) {
+func refTarget(r *spec.Reference) string {
+	ref := r.Path
+	switch r.Form {
+	case spec.Files:
 		root, _ := schema.GlobRoot(ref)
 		return "path of a file matching `" + ref + "`, below [`" + root + "/`](../../" + root + "/) and without its extension"
-	}
-	if schema.IsYAMLPath(ref) {
+	case spec.Keys:
 		return "top-level key of [`" + ref + "`](../../" + ref + ")"
 	}
 	typed := ""
-	if f.RefType != "" {
-		typed = " whose `type:` is `" + f.RefType + "`"
+	if r.Type != "" {
+		typed = " whose `type:` is `" + r.Type + "`"
 	}
-	if dir, ok := strings.CutSuffix(ref, "/*"); ok {
+	if r.Form == spec.Folders {
+		dir := strings.TrimSuffix(ref, "/*")
 		return "directory under [`" + dir + "/`](../../" + dir + "/) that holds an `index.md`" + typed
 	}
 	return "page under [`" + ref + "/`](../../" + ref + "/)" + typed
@@ -376,13 +392,13 @@ func whereItLives(t *schema.Type) string {
 
 // whenText words a required_when condition. An empty value matches an absent key as
 // well as an empty one, so it reads "not set" instead of a dangling "key: ".
-func whenText(w schema.Ordered[any]) string {
+func whenText(w []spec.Match) string {
 	var parts []string
-	for i, k := range w.Keys {
-		if t := value.Text(w.Vals[i]); t == "" {
-			parts = append(parts, "`"+k+"` is not set")
+	for _, m := range w {
+		if m.Value == "" {
+			parts = append(parts, "`"+m.Field+"` is not set")
 		} else {
-			parts = append(parts, "`"+k+": "+t+"`")
+			parts = append(parts, "`"+m.Field+": "+m.Value+"`")
 		}
 	}
 	return strings.Join(parts, ", ")

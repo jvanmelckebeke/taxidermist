@@ -28,9 +28,9 @@ func fieldLists(s *schema.Schema, add adder) {
 			add("required-optional-disjoint", "`%s`: %s in both required and optional", dt, strings.Join(both, ", "))
 		}
 		declared := t.Declared()
-		for _, f := range t.Fields.Vals {
-			if !declared[f.Name] {
-				add("own-fields-allowed", "`%s` defines `%s` but never lists it in required or optional", dt, f.Name)
+		for _, name := range t.Own {
+			if !declared[name] {
+				add("own-fields-allowed", "`%s` defines `%s` but never lists it in required or optional", dt, name)
 			}
 		}
 	}
@@ -43,9 +43,13 @@ func excludesDeclared(s *schema.Schema, add adder) {
 	for _, dt := range doctypes {
 		t := s.Types[dt]
 		declared := t.Declared()
+		level := t.DoctypeFields()
+		if level == nil {
+			continue
+		}
 		for _, n := range append(append([]string(nil), t.Required...), t.Optional...) {
-			f := t.Resolved[n]
-			if f != nil && f.Excludes != "" && !declared[f.Excludes] {
+			i := slices.IndexFunc(level.List, func(f spec.Field) bool { return f.Name == n })
+			if f := level.List[i]; f.Excludes != "" && !declared[f.Excludes] {
 				add("excludes-declared", "`%s`: `%s` excludes `%s`, which `%s` does not declare", dt, n, f.Excludes, dt)
 			}
 		}

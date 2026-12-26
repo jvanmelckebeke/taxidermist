@@ -176,7 +176,7 @@ func (f *facets) print(w io.Writer, s *schema.Schema, dt string) {
 	t := s.Types[dt]
 	if (t != nil && t.IsYAML()) || dt == NoFilesMatch {
 		n = f.entries[dt]
-		if t != nil && t.Shape != "fields" {
+		if t != nil && (t.Root.Map != nil || t.Root.List != nil) {
 			noun = "entries"
 		}
 	}

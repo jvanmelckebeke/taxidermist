@@ -1,9 +1,11 @@
 package check
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/jvanmelckebeke/taxidermist/internal/schema"
 	"github.com/jvanmelckebeke/taxidermist/internal/testutil"
 )
 
@@ -120,4 +122,19 @@ func TestAnExemptionCoversOnlyTheDoctypesOwnLevel(t *testing.T) {
 		testutil.Write(t, dir, ".taxidermist/exempt.yaml", "exempt:\n- {paths: config/t.yaml, omit: [name]}\n")
 	}
 	expect(t, faults(t, "config/t.yaml", "m: {}\n", edit), "missing m.name")
+}
+
+func TestFacetsCountAnAliasEntryAndARepeatedKeyOnce(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	testutil.Write(t, dir, ".taxidermist/types/t.yaml", "files: config/t.yaml\nshape: map\noptional: [owner]\nfields:\n  owner: {value: str}\n")
+	testutil.Write(t, dir, "config/t.yaml", "one: &one {owner: bob}\ntwo: *one\nthree:\n  owner: bob\n  owner: eve\n")
+	s, err := schema.Load(filepath.Join(dir, ".taxidermist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	Facets(&out, s, []string{filepath.Join(dir, "config", "t.yaml")})
+	if want := "t  (3 entries)\n    owner: 3/3  "; !strings.Contains(out.String(), want) {
+		t.Errorf("facets lack %q:\n%s", want, out.String())
+	}
 }
