@@ -38,7 +38,7 @@ func (s *Schema) loadVocabularies() error {
 			RequiresDate bool               `yaml:"requires_date"`
 			Source       `yaml:",inline"`
 		}
-		if err := read(s.Dir, rel, &v); err != nil {
+		if err := readStrict(s.Dir, rel, &v, "definitions", "requires_date", "from", "at", "means"); err != nil {
 			return err
 		}
 		if v.From != "" {

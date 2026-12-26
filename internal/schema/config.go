@@ -51,6 +51,17 @@ func (r *rawConfig) UnmarshalYAML(n *yaml.Node) error {
 	return n.Decode((*plain)(r))
 }
 
+// legacyConfig is the old scope.yaml.
+type legacyConfig rawConfig
+
+func (r *legacyConfig) UnmarshalYAML(n *yaml.Node) error {
+	if err := strict(n, "the config", "roots", "ungoverned", "invocation", "segments"); err != nil {
+		return err
+	}
+	type plain legacyConfig
+	return n.Decode((*plain)(r))
+}
+
 // where says which config file and schema folder a Load reads.
 type where struct {
 	config string // the config file
@@ -156,16 +167,11 @@ func readFile(path string, out any) error {
 func (s *Schema) loadConfig(w where) ([]rawSegment, error) {
 	var c rawConfig
 	if w.legacy {
-		var plain struct {
-			Roots      []string     `yaml:"roots"`
-			Ungoverned string       `yaml:"ungoverned"`
-			Invocation string       `yaml:"invocation"`
-			Segments   []rawSegment `yaml:"segments"`
-		}
-		if err := readFile(w.config, &plain); err != nil {
+		var old legacyConfig
+		if err := readFile(w.config, &old); err != nil {
 			return nil, err
 		}
-		c = rawConfig{Roots: plain.Roots, Ungoverned: plain.Ungoverned, Invocation: plain.Invocation, Segments: plain.Segments}
+		c = rawConfig(old)
 	} else if err := readFile(w.config, &c); err != nil {
 		return nil, err
 	}
@@ -215,7 +221,7 @@ func (s *Schema) loadExempt() error {
 	var exempt struct {
 		Exempt []Exemption `yaml:"exempt"`
 	}
-	if err := read(s.Dir, "exempt.yaml", &exempt); err != nil {
+	if err := readStrict(s.Dir, "exempt.yaml", &exempt, "exempt"); err != nil {
 		return err
 	}
 	for i, e := range exempt.Exempt {
@@ -258,6 +264,14 @@ type Exemption struct {
 	Paths string   `yaml:"paths"`
 	Omit  []string `yaml:"omit"`
 	Why   string   `yaml:"why"`
+}
+
+func (e *Exemption) UnmarshalYAML(n *yaml.Node) error {
+	if err := strict(n, "an exemption", "paths", "omit", "why"); err != nil {
+		return err
+	}
+	type plain Exemption
+	return n.Decode((*plain)(e))
 }
 
 func (s *Schema) segment(r rawSegment) (*Segment, error) {
