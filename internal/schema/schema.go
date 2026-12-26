@@ -36,7 +36,7 @@ type Schema struct {
 	Segments     []*Segment
 	Types        map[string]*Type
 	Traits       []*Trait
-	Singletons   []*Field
+	Singletons   []*Singleton
 	Vocabularies map[string]*Vocabulary
 	Exempt       []Exemption
 	Owners       map[string]map[string]bool // field -> doctypes that declare it
@@ -114,8 +114,8 @@ func Load(dir string) (*Schema, error) {
 // checkReferenceTypes rejects a `reference_type:` that names no markdown doctype,
 // which no page could ever satisfy.
 func (s *Schema) checkReferenceTypes() error {
-	var walk func(f *Field, where string) error
-	walk = func(f *Field, where string) error {
+	var walk func(f *field, where string) error
+	walk = func(f *field, where string) error {
 		if f == nil {
 			return nil
 		}
@@ -125,20 +125,20 @@ func (s *Schema) checkReferenceTypes() error {
 					where, f.Name, f.RefType, strings.Join(s.PageDoctypes(), ", "))
 			}
 		}
-		for _, sub := range append(append([]*Field{f.Key, f.Values}, f.Schema.Vals...), f.Items.Vals...) {
+		for _, sub := range append(append([]*field{f.Key, f.Values}, f.Schema.Vals...), f.Items.Vals...) {
 			if err := walk(sub, where+": "+f.Name); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	for _, f := range s.Singletons {
-		if err := walk(f, "singletons.yaml"); err != nil {
+	for _, single := range s.Singletons {
+		if err := walk(single.spec, "singletons.yaml"); err != nil {
 			return err
 		}
 	}
 	for _, tr := range s.Traits {
-		for _, f := range tr.Fields {
+		for _, f := range tr.specs {
 			if err := walk(f, "traits.yaml: "+tr.Name); err != nil {
 				return err
 			}
@@ -146,7 +146,7 @@ func (s *Schema) checkReferenceTypes() error {
 	}
 	for _, dt := range s.Doctypes() {
 		t := s.Types[dt]
-		for _, f := range append([]*Field{t.Key, t.Values}, t.Fields.Vals...) {
+		for _, f := range append([]*field{t.file.Key, t.file.Values}, t.file.Fields.Vals...) {
 			if err := walk(f, "types/"+t.Slug+".yaml"); err != nil {
 				return err
 			}

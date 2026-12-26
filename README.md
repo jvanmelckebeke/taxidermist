@@ -554,7 +554,10 @@ it fails a `date` field. `yes` and `off` are strings, not booleans: write `true`
 `false`. A key written twice in one mapping is a `parse` fault. In a YAML file it names the key and both lines, at any depth.
 
 In any schema file, an unknown key is a schema error, so a typo like
-`defintions:` stops the load instead of leaving a field that checks nothing.
+`defintions:` stops the load instead of leaving a field that checks nothing. So does
+a key of a field spec written where nothing reads it, such as `required:` on a field
+under `fields:`, `applies_to:` outside `singletons.yaml`, or `pattern:` on a plain
+`value: map`.
 
 ## Development
 

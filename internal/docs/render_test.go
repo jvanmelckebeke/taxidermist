@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jvanmelckebeke/taxidermist/internal/schema"
+	"github.com/jvanmelckebeke/taxidermist/internal/spec"
 	"github.com/jvanmelckebeke/taxidermist/internal/testutil"
 )
 
@@ -380,8 +381,8 @@ func TestNestedDefinitionsRenderEveryLayer(t *testing.T) {
 }
 
 func TestWhenTextWordsEmptyConditions(t *testing.T) {
-	w := schema.Ordered[any]{Keys: []string{"archived", "status", "owner", "tags"}, Vals: []any{nil, "final", "", ""}}
-	want := "`archived` is not set, `status: final`, `owner` is not set, `tags` is not set"
+	w := []spec.Match{{Field: "archived"}, {Field: "status", Value: "final"}}
+	want := "`archived` is not set, `status: final`"
 	if got := whenText(w); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -441,4 +442,72 @@ func TestAUnionWithObjectRendersItsNestedKeys(t *testing.T) {
 			t.Errorf("note page lacks %q:\n%s", want, pages["note"])
 		}
 	}
+}
+
+// pageOf renders the page of a markdown doctype `t` whose one field `f` is written as given.
+func pageOf(t *testing.T, field string) string {
+	t.Helper()
+	dir := testutil.CopyExample(t)
+	testutil.Write(t, dir, ".taxidermist/types/t.yaml", "required: [type, f]\nfields:\n  f:\n"+field)
+	s, err := schema.Load(filepath.Join(dir, ".taxidermist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return render(s, s.Types["t"])
+}
+
+func wantLines(t *testing.T, page string, wants ...string) {
+	t.Helper()
+	for _, w := range wants {
+		if !strings.Contains(page, w) {
+			t.Errorf("page lacks %q:\n%s", w, page)
+		}
+	}
+}
+
+func TestKeysAreDescribedAtEveryDepth(t *testing.T) {
+	page := pageOf(t, `    value: map
+    schema:
+      rules:
+        value: list
+        guidance: The rules.
+        items:
+          match: {value: str, required: true, guidance: What it matches.}
+          then:
+            value: map
+            key: {pattern: '^x'}
+            values: {value: str, guidance: What to do.}
+`)
+	wantLines(t, page,
+		"  <name>:\n    rules:   # optional\n      - match: <str>\n        then:   # optional\n          <name>: <str>",
+		"- `rules` · optional · `list`: The rules.\n"+
+			"  - `match` · required · `str`: What it matches.\n"+
+			"  - `then` · optional · `map`: Each key matches `^x`.\n"+
+			"    - each value · `str`: What to do.\n")
+}
+
+func TestANestedExcludesIsOnThePageAtEveryDepth(t *testing.T) {
+	page := pageOf(t, `    value: object
+    schema:
+      a: {value: str, guidance: A.}
+      b: {value: list, excludes: a, guidance: B.}
+      c:
+        value: object
+        schema:
+          d: {value: str}
+          e: {value: str, excludes: d, guidance: E.}
+`)
+	wantLines(t, page,
+		"- `b` · optional · `list`: B. Never repeats `a`. Checked.",
+		"  - `e` · optional · `str`: E. Never repeats `d`. Checked.")
+}
+
+func TestAFieldWithSchemaAndItemsShowsBoth(t *testing.T) {
+	page := pageOf(t, `    value: list|object
+    schema:
+      one: {value: str}
+    items:
+      each: {value: str}
+`)
+	wantLines(t, page, "- as a mapping:\n  - `one` · optional · `str`\n- as a list, each item:\n  - `each` · optional · `str`")
 }

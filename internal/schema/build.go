@@ -12,12 +12,12 @@ import (
 func (s *Schema) buildTrees() error {
 	for _, dt := range s.Doctypes() {
 		t := s.Types[dt]
-		t.Root = root(t)
+		t.Root = root(t.file)
 	}
 	return nil
 }
 
-func root(t *Type) *spec.Spec {
+func root(t *typeFile) *spec.Spec {
 	entry := func() *spec.Spec {
 		if t.Values != nil {
 			return build(t.Values)
@@ -39,9 +39,9 @@ func root(t *Type) *spec.Spec {
 
 // doctypeFields is every key a doctype allows: its required list, its optional list
 // and the fields only `required_when` names.
-func doctypeFields(t *Type) *spec.Fields {
+func doctypeFields(t *typeFile) *spec.Fields {
 	names := append(append([]string(nil), t.Required...), t.Optional...)
-	when := map[string]Condition{}
+	when := map[string]condition{}
 	for _, c := range t.RequiredWhen {
 		when[c.Field] = c
 		names = append(names, c.Field)
@@ -61,7 +61,7 @@ func doctypeFields(t *Type) *spec.Fields {
 			// A condition with nothing to meet always holds.
 			field.Required = field.Required || len(c.When.Keys) == 0
 		}
-		if f := t.Resolved[name]; f != nil {
+		if f := t.resolved[name]; f != nil {
 			field.Spec, field.Excludes = build(f), f.Excludes
 		}
 		out.List = append(out.List, field)
@@ -79,31 +79,31 @@ type Written struct {
 // once each, whether or not a doctype lists it.
 func (s *Schema) WrittenFields() []Written {
 	var out []Written
-	add := func(where string, f *Field) { out = append(out, Written{where, build(f)}) }
+	add := func(where string, f *field) { out = append(out, Written{where, build(f)}) }
 	for _, tr := range s.Traits {
-		for _, f := range tr.Fields {
+		for _, f := range tr.specs {
 			add("traits.yaml "+tr.Name+"."+f.Name, f)
 		}
 	}
 	for _, f := range s.Singletons {
-		add("singletons.yaml "+f.Name, f)
+		add("singletons.yaml "+f.Name, f.spec)
 	}
 	for _, dt := range s.Doctypes() {
 		t := s.Types[dt]
-		for _, f := range t.Fields.Vals {
+		for _, f := range t.file.Fields.Vals {
 			add("types/"+t.Slug+".yaml "+f.Name, f)
 		}
-		if t.Values != nil {
-			add("types/"+t.Slug+".yaml <values>", t.Values)
+		if t.file.Values != nil {
+			add("types/"+t.Slug+".yaml <values>", t.file.Values)
 		}
 	}
 	return out
 }
 
 // build turns a field spec into its tree.
-func build(f *Field) *spec.Spec {
+func build(f *field) *spec.Spec {
 	out := &spec.Spec{Type: f.Value, Guidance: f.Guidance}
-	mapping := f.MappingAs()
+	mapping := f.mappingAs()
 	switch mapping {
 	case "object":
 		out.Fields = nestedFields(f.Schema.Vals)
@@ -122,19 +122,7 @@ func build(f *Field) *spec.Spec {
 
 	// The scalar rules hold every value that no other part of the spec takes, and
 	// every item of a list that has no `items:`.
-	types, scalar, list := []string(nil), f.Value == "", f.Value == ""
-	for _, alt := range strings.Split(f.Value, "|") {
-		switch alt = strings.TrimSpace(alt); alt {
-		case "":
-		case "list":
-			list = true
-		case "object", "map":
-			scalar = scalar || mapping == ""
-		default:
-			scalar = true
-			types = append(types, alt)
-		}
-	}
+	types, scalar, list := f.forms()
 	rules := scalarRules(f)
 	rules.Types = types
 	if scalar {
@@ -149,12 +137,12 @@ func build(f *Field) *spec.Spec {
 	return out
 }
 
-func keySpec(f *Field) *spec.Spec {
+func keySpec(f *field) *spec.Spec {
 	return &spec.Spec{Type: f.Value, Guidance: f.Guidance, Scalar: scalarRules(f)}
 }
 
 // nestedFields is the keys of a `schema:` or `items:` block.
-func nestedFields(fs []*Field) *spec.Fields {
+func nestedFields(fs []*field) *spec.Fields {
 	out := &spec.Fields{}
 	for _, f := range fs {
 		out.List = append(out.List, spec.Field{Name: f.Name, Spec: build(f), Required: f.Required, Excludes: f.Excludes})
@@ -162,9 +150,9 @@ func nestedFields(fs []*Field) *spec.Fields {
 	return out
 }
 
-func scalarRules(f *Field) *spec.Scalar {
+func scalarRules(f *field) *spec.Scalar {
 	out := &spec.Scalar{Pattern: f.re}
-	if defs := f.Enum(); len(defs) > 0 {
+	if defs := f.enum(); len(defs) > 0 {
 		out.Values = &spec.Values{Vocabulary: f.Vocabulary, Defs: defs}
 	}
 	if f.Reference != "" {

@@ -63,8 +63,8 @@ func declaredOnce(s *schema.Schema, add adder) {
 		seen := map[string]int{}
 		for _, trn := range t.Traits {
 			if tr := s.Trait(trn); tr != nil {
-				for _, f := range tr.Fields {
-					seen[f.Name]++
+				for _, name := range tr.Fields {
+					seen[name]++
 				}
 			}
 		}
@@ -73,8 +73,8 @@ func declaredOnce(s *schema.Schema, add adder) {
 				seen[f.Name]++
 			}
 		}
-		for _, f := range t.Fields.Vals {
-			seen[f.Name]++
+		for _, name := range t.Own {
+			seen[name]++
 		}
 		var dupes []string
 		for n, c := range seen {
@@ -93,8 +93,8 @@ func declaredOnce(s *schema.Schema, add adder) {
 func traitSingletonOverlap(s *schema.Schema, add adder) {
 	inTraits := map[string]bool{}
 	for _, tr := range s.Traits {
-		for _, f := range tr.Fields {
-			inTraits[f.Name] = true
+		for _, name := range tr.Fields {
+			inTraits[name] = true
 		}
 	}
 	for _, f := range s.Singletons {
