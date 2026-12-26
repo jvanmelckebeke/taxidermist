@@ -32,6 +32,7 @@ func TestLoadErrors(t *testing.T) {
 		{"bad ungoverned", ".taxidermist.yaml", "roots: [notes]\nungoverned: ignore\n", "takes `error` or `report`"},
 		{"vocabulary without definitions", "vocabularies/v.yaml", "requires_date: false\n", "no `definitions:` mapping"},
 		{"schema on a scalar", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, schema: {a: {value: str}}}\n", "goes with `value: object`"},
+		{"required_when field twice", "types/x.yaml", "required: [type]\noptional: [a, b]\nrequired_when:\n  b: {a: x}\n  b: {a: y}\n", "names `b` twice"},
 		{"items on a str", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: str, items: {a: {value: str}}}\n", "goes with `value: list`"},
 		{"items on an object", "types/x.yaml", "required: [type, f]\nfields:\n  f: {value: object, items: {a: {value: str}}}\n", "goes with `value: list`"},
 		{"items without a value", "types/x.yaml", "required: [type, f]\nfields:\n  f: {items: {a: {value: str}}}\n", "goes with `value: list`"},

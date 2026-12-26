@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -52,6 +53,9 @@ func (t *Type) UnmarshalYAML(n *yaml.Node) error {
 	}
 	*t = Type(raw.plain)
 	for i, f := range raw.RequiredWhen.Keys {
+		if slices.Contains(raw.RequiredWhen.Keys[:i], f) {
+			return fmt.Errorf("line %d: `required_when:` names `%s` twice; a field takes one condition", n.Line, f)
+		}
 		t.RequiredWhen = append(t.RequiredWhen, Condition{Field: f, When: raw.RequiredWhen.Vals[i]})
 	}
 	return nil

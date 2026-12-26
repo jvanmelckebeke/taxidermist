@@ -8,8 +8,7 @@ import (
 	"github.com/jvanmelckebeke/taxidermist/internal/value"
 )
 
-// buildTrees gives every type its Root. It is the one place that reads what a type
-// file said about shapes; everything after it walks the tree.
+// buildTrees gives every type its Root, the tree the check walks.
 func (s *Schema) buildTrees() error {
 	for _, dt := range s.Doctypes() {
 		t := s.Types[dt]
