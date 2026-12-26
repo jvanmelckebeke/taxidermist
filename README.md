@@ -179,7 +179,7 @@ A field is described by these keys:
 | `values` | for `value: map` whose values are not mappings, the spec every value meets |
 | `items` | for a `value: list` of mappings, alone or in a union, the keys of every element |
 | `required` | on a nested key: it must be present |
-| `excludes` | another field of the same document; no value here may repeat its value. `also_themes` with `excludes: theme` can't list the file's own `theme` |
+| `excludes` | another key of the same mapping, a field of the document or a nested key beside this one; no value here may repeat its value. `also_themes` with `excludes: theme` can't list the file's own `theme` |
 | `dynamic` | the value set changes too often to enumerate; the type is still checked |
 | `applies_to` | in `singletons.yaml`, the doctypes that carry the field |
 | `guidance` | what to put there, rendered on the format page |
@@ -433,8 +433,8 @@ silent skip.
 `lint` also checks that each segment rule's directory exists under a governed root
 and that its `field` is one some doctype declares. A rule naming a vocabulary that
 doesn't exist, or a pattern that doesn't compile, is a schema error. It flags an
-`excludes` naming a field that some doctype carrying the field doesn't declare, an
-`excludes` on a nested key, which nothing checks, a `files:` glob under no governed
+`excludes` naming a field that some doctype carrying the field doesn't declare, or,
+on a nested key, a key its own mapping doesn't declare, a `files:` glob under no governed
 root, and a YAML file that two equally specific `files:` globs match.
 
 ## JSON output

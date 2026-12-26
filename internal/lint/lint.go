@@ -26,7 +26,7 @@ var Rules = []struct{ ID, Doc string }{
 	{"guidance", "every field, and every key of an object or list item, has guidance"},
 	{"segment-path", "a segment rule's directory exists and lies under a governed root, or nothing checks it"},
 	{"segment-field", "a segment rule's field is one some doctype declares"},
-	{"excludes-declared", "a field's excludes names a field every doctype carrying it declares, and sits on a top-level field"},
+	{"excludes-declared", "a field's excludes names a field every doctype carrying it declares, or, on a nested key, a key of the same mapping"},
 	{"files-under-root", "a doctype's files: glob lies under a governed root, or nothing checks the files it names"},
 	{"files-one-type", "no YAML file under a governed root is matched by the files: of two equally specific doctypes"},
 	{"docs-hand-written", "the docs folder holds no markdown without the GENERATED banner, which docs would overwrite or delete"},

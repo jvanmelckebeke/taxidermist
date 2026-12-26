@@ -69,6 +69,37 @@ func doctypeFields(t *Type) *spec.Fields {
 	return out
 }
 
+// Written is one field spec a schema file writes, as a tree, and where it is written.
+type Written struct {
+	Where string
+	Spec  *spec.Spec
+}
+
+// WrittenFields is every field of traits.yaml, singletons.yaml and the type files,
+// once each, whether or not a doctype lists it.
+func (s *Schema) WrittenFields() []Written {
+	var out []Written
+	add := func(where string, f *Field) { out = append(out, Written{where, build(f)}) }
+	for _, tr := range s.Traits {
+		for _, f := range tr.Fields {
+			add("traits.yaml "+tr.Name+"."+f.Name, f)
+		}
+	}
+	for _, f := range s.Singletons {
+		add("singletons.yaml "+f.Name, f)
+	}
+	for _, dt := range s.Doctypes() {
+		t := s.Types[dt]
+		for _, f := range t.Fields.Vals {
+			add("types/"+t.Slug+".yaml "+f.Name, f)
+		}
+		if t.Values != nil {
+			add("types/"+t.Slug+".yaml <values>", t.Values)
+		}
+	}
+	return out
+}
+
 // build turns a field spec into its tree.
 func build(f *Field) *spec.Spec {
 	out := &spec.Spec{Type: f.Value, Guidance: f.Guidance}
@@ -126,7 +157,7 @@ func keySpec(f *Field) *spec.Spec {
 func nestedFields(fs []*Field) *spec.Fields {
 	out := &spec.Fields{}
 	for _, f := range fs {
-		out.List = append(out.List, spec.Field{Name: f.Name, Spec: build(f), Required: f.Required})
+		out.List = append(out.List, spec.Field{Name: f.Name, Spec: build(f), Required: f.Required, Excludes: f.Excludes})
 	}
 	return out
 }

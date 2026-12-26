@@ -49,19 +49,6 @@ func Decode(raw []byte) (any, []Repeat, error) {
 	return doc, d.repeats, nil
 }
 
-// MappingOf decodes a mapping node. A repeated key is an error.
-func MappingOf(n *yaml.Node) (*Mapping, error) {
-	d := &decoder{open: map[*yaml.Node]bool{}}
-	m, err := d.mapping(n, "")
-	if err == nil && len(d.repeats) > 0 {
-		err = fmt.Errorf("yaml: line %d: the key `%s` is already defined", d.repeats[0].Again, d.repeats[0].Path)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return m, nil
-}
-
 type decoder struct {
 	repeats []Repeat
 	open    map[*yaml.Node]bool // the aliases being expanded

@@ -40,6 +40,19 @@ func TestAnAliasEntryIsCheckedAsTheEntryItStandsFor(t *testing.T) {
 	atBothDepths(t, "one: &one {owner: BOB}\ntwo: *one\n", "value one.owner", "value two.owner")
 }
 
+func TestExcludesOnANestedKeyHoldsItToItsSibling(t *testing.T) {
+	top := func(dir string) {
+		testutil.Write(t, dir, ".taxidermist/types/t.yaml", "files: config/t.yaml\nshape: map\noptional: [a, b]\n"+
+			"fields:\n  a: {value: str}\n  b: {value: list, excludes: a}\n")
+	}
+	expect(t, faults(t, "config/t.yaml", "one: {a: x, b: [y, x]}\ntwo: {b: [x]}\n", top), "value one.b")
+	nested := func(dir string) {
+		testutil.Write(t, dir, ".taxidermist/types/t.yaml", "files: config/t.yaml\nrequired: [m]\nfields:\n"+
+			"  m: {value: map, schema: {a: {value: str}, b: {value: list, excludes: a}}}\n")
+	}
+	expect(t, faults(t, "config/t.yaml", "m:\n  one: {a: x, b: [y, x]}\n  two: {b: [x]}\n", nested), "value m.one.b")
+}
+
 func TestAMergedKeyIsCheckedAndAWrittenKeyWins(t *testing.T) {
 	atBothDepths(t, "one: &one {owner: BOB}\ntwo:\n  <<: *one\n  note: n\n", "value one.owner", "value two.owner")
 	atBothDepths(t, "one: &one {owner: BOB}\ntwo:\n  <<: *one\n  owner: bob\n", "value one.owner")

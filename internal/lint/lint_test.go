@@ -130,12 +130,18 @@ func TestASegmentOutsideTheRootsIsFlagged(t *testing.T) {
 	}
 }
 
-func TestExcludesOnANestedKeyIsFlagged(t *testing.T) {
+func TestExcludesOnANestedKeyNamesAKeyBesideIt(t *testing.T) {
 	got := rules(t, func(tax string) {
 		replaceIn(t, filepath.Join(tax, "types", "note.yaml"), "        value: bool\n        required: true\n", "        value: bool\n        required: true\n        excludes: status\n")
 	})
 	if len(got) != 1 || got[0] != "excludes-declared" {
 		t.Errorf("rules fired %v", got)
+	}
+	got = rules(t, func(tax string) {
+		replaceIn(t, filepath.Join(tax, "types", "note.yaml"), "        value: bool\n        required: true\n", "        value: bool\n        required: true\n        excludes: when\n")
+	})
+	if len(got) > 0 {
+		t.Errorf("a sibling: rules fired %v", got)
 	}
 }
 
