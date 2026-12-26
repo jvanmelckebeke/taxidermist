@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/jvanmelckebeke/taxidermist/internal/schema"
-	"github.com/jvanmelckebeke/taxidermist/internal/value"
 )
 
 func valueType(f *schema.Field) string {
@@ -19,7 +18,7 @@ func valueType(f *schema.Field) string {
 func template(name string, f *schema.Field, tail, in string) []string {
 	sub := f.Nested()
 	switch {
-	case value.Allows(f.Value, "map") && (len(f.Schema.Vals) > 0 || f.Value == "map"):
+	case f.MappingAs() == "map":
 		out := []string{in + name + ":" + tail}
 		if f.Values != nil {
 			return append(out, template("<name>", f.Values, "", in+"  ")...)
@@ -29,7 +28,7 @@ func template(name string, f *schema.Field, tail, in string) []string {
 			out = append(out, template(k.Name, k, optMark(k), in+"    ")...)
 		}
 		return out
-	case len(sub) > 0 && value.Allows(f.Value, "object") && len(f.Schema.Vals) > 0:
+	case len(sub) > 0 && f.MappingAs() == "object":
 		out := []string{in + name + ":" + tail}
 		for _, k := range sub {
 			out = append(out, template(k.Name, k, optMark(k), in+"  ")...)

@@ -17,12 +17,11 @@ func (c *Checker) field(name string, v any, spec *schema.Field, add adder) {
 	}
 	// A union such as `str|object` takes the nested check of the type the value has.
 	if m, ok := value.AsMap(v); ok {
-		nested := len(spec.Schema.Vals) > 0
-		switch {
-		case value.Allows(spec.Value, "object") && (nested || spec.Value == "object"):
+		switch spec.MappingAs() {
+		case "object":
 			c.keys(name, m, spec.Schema.Vals, add)
 			return
-		case value.Allows(spec.Value, "map") && (nested || spec.Value == "map"):
+		case "map":
 			c.mapping(name, m, spec, add)
 			return
 		}

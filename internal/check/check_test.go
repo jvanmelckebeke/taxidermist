@@ -352,3 +352,22 @@ func TestAUnionChecksTheSchemaOfAMapping(t *testing.T) {
 		}
 	}
 }
+
+func TestAUnionChecksTheItemsOfAList(t *testing.T) {
+	dir := testutil.CopyExample(t)
+	p := filepath.Join(dir, ".taxidermist", "types", "note.yaml")
+	b, _ := os.ReadFile(p)
+	b = []byte(strings.Replace(string(b), "value: object\n    schema:", "value: str|list\n    items:", 1))
+	_ = os.WriteFile(p, b, 0o644)
+	s, err := schema.Load(filepath.Join(dir, ".taxidermist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := testutil.Write(t, dir, "notes/x.md", strings.Replace(goodNote, "date: 2026-07-01\n",
+		"date: 2026-07-01\nreview:\n  - open: true\n    mood: good\n", 1))
+	var got []string
+	for _, f := range New(s).Run([]string{page}).Faults {
+		got = append(got, f.Kind+" "+f.Field)
+	}
+	expect(t, got, "shape review[0].mood")
+}
