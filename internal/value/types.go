@@ -20,6 +20,16 @@ func AsMap(v any) (map[string]any, bool) {
 	return nil, false
 }
 
+// Allows is true when a `value:` spec, possibly an `a|b` union, names the type.
+func Allows(spec, name string) bool {
+	for _, alt := range strings.Split(spec, "|") {
+		if strings.TrimSpace(alt) == name {
+			return true
+		}
+	}
+	return false
+}
+
 // Is checks a value against a `value:` spec, possibly an `a|b` union. An empty
 // spec checks nothing.
 func Is(v any, spec string) bool {

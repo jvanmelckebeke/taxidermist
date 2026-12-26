@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jvanmelckebeke/taxidermist/internal/value"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -120,12 +121,24 @@ func (f *Field) UnmarshalYAML(n *yaml.Node) error {
 }
 
 // Nested is the key block of an object field, of each value of a map, or of a
-// list's items.
+// list's items. A union with `object` or `map` and a `schema:` gives the schema.
 func (f *Field) Nested() []*Field {
-	if f.Value == "object" || f.Value == "map" {
+	if f.MappingAs() != "" {
 		return f.Schema.Vals
 	}
 	return f.Items.Vals
+}
+
+// MappingAs is how a mapping in this field is read: "object", "map", or "" when the
+// field has no mapping form. In a union only a `schema:` gives one, and `object` wins
+// over `map`.
+func (f *Field) MappingAs() string {
+	for _, kind := range []string{"object", "map"} {
+		if f.Value == kind || (len(f.Schema.Vals) > 0 && value.Allows(f.Value, kind)) {
+			return kind
+		}
+	}
+	return ""
 }
 
 // Enum is the field's allowed values: its definitions, or its vocabulary's. Nil when
