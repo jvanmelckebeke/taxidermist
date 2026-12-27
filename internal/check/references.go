@@ -15,14 +15,14 @@ import (
 	"github.com/jvanmelckebeke/taxidermist/internal/value"
 )
 
-// references checks that every value is one the reference names. For a directory that
-// is the slug of a page anywhere under it, so `reference: collections` reaches every
-// kind's subfolder. A `<dir>/*` reference names directories instead: the value is a folder
-// directly under <dir> that holds an index.md, and the pages inside it are not values.
-// A reference to a YAML
-// glob, such as `repos/*/*.yaml`, takes one value per matched file: its path below the
-// directory before the first wildcard, without the extension (`bus/key-proxy`). With `reference_type:`,
-// only a page whose own `type:` is that doctype counts, read from index.md for `<dir>/*`.
+// references checks that every value is one the reference names. For a directory that is the
+// slug of a page anywhere under it, so `reference: collections` reaches every kind's
+// subfolder. A `<dir>/*` reference names directories instead: the value is a folder directly
+// under <dir> that holds an index.md, and the pages inside it are not values. A reference to a
+// YAML glob, such as `repos/*/*.yaml`, takes one value per matched file: its path below the
+// directory before the first wildcard, without the extension (`bus/key-proxy`). With
+// `reference_type:`, only a page whose own `type:` is that doctype counts, read from index.md
+// for `<dir>/*`.
 func (c *Checker) references(label string, v any, ref *spec.Reference, add adder) {
 	pages := c.pages(ref)
 	dir := strings.TrimSuffix(ref.Path, "/*")

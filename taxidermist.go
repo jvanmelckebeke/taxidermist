@@ -24,8 +24,8 @@ type Taxonomy struct {
 
 // Load reads a schema. With dir set, the config is .taxidermist.yaml in dir's parent. With
 // dir empty, it is .taxidermist.yaml in the working directory, and its `taxonomy:` names the
-// schema folder. An error means the schema
-// itself is broken and nothing can be checked against it.
+// schema folder. An error means the schema itself is broken and nothing can be checked
+// against it.
 func Load(dir string) (*Taxonomy, error) {
 	s, err := schema.Load(dir)
 	if err != nil {
