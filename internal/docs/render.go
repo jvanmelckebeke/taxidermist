@@ -74,11 +74,8 @@ func (p *typePage) heading() []string {
 			line = "One entry per top-level key, each a single value as described below."
 		}
 		if k := t.Root.Map.Key; k != nil {
-			if rule := keyRule(k); rule != "" {
-				line += " The key " + rule + "."
-			}
-			if k.Guidance != "" {
-				line += " " + k.Guidance
+			if says := eachKey(k, "The key"); says != "" {
+				line += " " + says
 			}
 		}
 		L = append(L, line, "")
@@ -171,7 +168,7 @@ func describe(f spec.Field, req string) []string {
 		L = append(L, "", excludesLine(f.Excludes))
 	}
 	if s.Map != nil && s.Map.Key != nil {
-		if line := eachKey(s.Map.Key); line != "" {
+		if line := eachKey(s.Map.Key, "Each key"); line != "" {
 			L = append(L, "", line)
 		}
 	}

@@ -149,7 +149,7 @@ func subKey(name string, k *spec.Spec, req, excludes string) []string {
 		extra = append(extra, excludesLine(excludes))
 	}
 	if k.Map != nil && k.Map.Key != nil {
-		if line := eachKey(k.Map.Key); line != "" {
+		if line := eachKey(k.Map.Key, "Each key"); line != "" {
 			extra = append(extra, line)
 		}
 	}
@@ -173,11 +173,12 @@ func subKey(name string, k *spec.Spec, req, excludes string) []string {
 	return append(out, indent(nested(k))...)
 }
 
-// eachKey is what a nested map says about its keys: the rule, then the `key:`'s guidance.
-func eachKey(k *spec.Spec) string {
+// eachKey is what a map says about its keys: the rule after the words that open it, such
+// as "Each key", then the `key:`'s guidance.
+func eachKey(k *spec.Spec, opening string) string {
 	var parts []string
 	if rule := keyRule(k); rule != "" {
-		parts = append(parts, "Each key "+rule+".")
+		parts = append(parts, opening+" "+rule+".")
 	}
 	if k.Guidance != "" {
 		parts = append(parts, k.Guidance)
