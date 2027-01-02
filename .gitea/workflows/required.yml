@@ -54,3 +54,11 @@ jobs:
         uses: https://gitea.wstation.jarivm.be/lab/ci/orch-paths@main
         env:
           LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
+
+  landing:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+      - name: landing action checks .orch/landing/targets.yaml
+        uses: https://gitea.wstation.jarivm.be/lab/ci/landing@main
