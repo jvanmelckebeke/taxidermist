@@ -59,8 +59,7 @@ type Result struct {
 	Ungoverned map[string][]string // doctype -> files, when the config says `ungoverned: report`
 }
 
-// Governed is the number of checked files whose doctype has a schema, or that had
-// no doctype to look up.
+// Governed is the number of checked files that Ungoverned doesn't list.
 func (r *Result) Governed() int {
 	n := len(r.Files)
 	for _, fs := range r.Ungoverned {
