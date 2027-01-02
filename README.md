@@ -251,9 +251,10 @@ A type file with `files:` governs plain YAML files instead of frontmatter. The
 glob is matched against the file's path, and a `.yaml` or `.yml` file under a
 governed root takes the doctype whose glob matches it. The path decides the
 doctype, not a field, since many such files have nowhere to put a `type:` key. A
-file no glob matches is not checked and is never a fault, as a page with no
-frontmatter is not; `ungoverned: report` tallies it under `<yaml>`, so
-`check --ungoverned` lists it.
+file no glob matches is not checked against a doctype, as a page with no frontmatter
+is not; the [folder name rules](#folder-names) still apply to both.
+`ungoverned: report` tallies such a YAML file under `<yaml>`, so `check --ungoverned`
+lists it.
 
 When several globs match one file, the most specific one wins. Compare the globs
 segment by segment from the left. At the first segment where exactly one is a
@@ -361,8 +362,8 @@ no pages to be stale. Exit codes: 0 clean,
 `check` reports seven kinds of fault: `value` (a value that isn't allowed, misses
 its `pattern`, repeats the field its spec `excludes`, names a page of the wrong
 `reference_type`, names a `members:` entry the page does not list, or sits outside its
-`directory:` or `path:`, and a YAML file no
-doctype, or two equally specific doctypes, match), `type`, `missing` (a required field is absent), `unknown`
+`directory:` or `path:`, and a YAML file two
+equally specific doctypes match), `type`, `missing` (a required field is absent), `unknown`
 (an undeclared key), `shape` (wrong keys inside an object or list item), `parse` (a
 block that opens and doesn't parse, which leaves the file invisible to every
 reader, or a YAML file that doesn't parse) and `segment` (a folder name off its
@@ -404,7 +405,8 @@ is not. Read the keys you know and ignore the rest; the Python package does.
 }
 ```
 
-- `governed` counts the checked files whose doctype has a schema.
+- `governed` counts the checked files that `ungoverned` doesn't list, so it includes a page
+  with no frontmatter.
 - `faults` fail the check (exit 1). `warnings` never do, and their `kind` is always
   `mismatch`. Both are arrays, empty rather than null, in file order.
 - `file` is relative to the working directory when the file sits under it, absolute

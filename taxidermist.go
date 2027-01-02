@@ -62,7 +62,7 @@ func (t *Taxonomy) ValidateContent(path string, content []byte) (*Result, error)
 // Result is what one validation found. Its JSON form is the output of
 // `taxidermist check --json`.
 type Result struct {
-	// Governed counts the files checked whose doctype has a schema.
+	// Governed counts the files checked that Ungoverned doesn't list.
 	Governed int `json:"governed"`
 	// Faults fail a check. They come in file order.
 	Faults []Finding `json:"faults"`

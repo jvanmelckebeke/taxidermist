@@ -1,0 +1,17 @@
+# Checks .orch/docs/ on a pull request and publishes it on a merge to main. lab/ci's README,
+# "Publishing a repo's docs", describes the action.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+      - name: docs action checks and publishes .orch/docs
+        uses: https://gitea.wstation.jarivm.be/lab/ci/docs@main
+        env:
+          LAB_CI_REGISTRY_TOKEN: ${{ secrets.LAB_CI_REGISTRY_TOKEN }}
